@@ -68,7 +68,7 @@ const CONTRACTS_BY_CHAIN = {
   },
 
   // Local Hardhat node (chain id 31337), for testing the interface against
-  // the frozen contracts before testnet.
+  // the audit-remediated contracts (c042518) before testnet.
   //
   // Written by lending-poc's scripts/deploy-local.js (local-test branch) run
   // against a FRESH `npx hardhat node`. A fresh node always deploys from the
@@ -80,8 +80,8 @@ const CONTRACTS_BY_CHAIN = {
     kycRegistry:   "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49",
     assetRegistry: "0x99bbA657f2BbC93c02D617f8bA121cB8Fc104Acf",
     insurancePool: "0x4826533B4897376654Bb4d4AD88B7faFD0C98528",
-    vaultFactory:  "0xc351628EB244ec633d5f21fBD6621e1a683B1181",
-    vaultLens:     "0x7bc06c482DEAd17c0e297aFbC32f6e63d3846650",
+    vaultFactory:  "0xcbEAF3BDe82155F56486Fb5a1072cb8baAf547cc",
+    vaultLens:     "0xFD471836031dc5108809D173A067e8486B9047A3",
     treasury:      "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
     tokens: {
       tUSDG: "0x5FbDB2315678afecb367f032d93F642f64180aa3",

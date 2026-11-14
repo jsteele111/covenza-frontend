@@ -176,6 +176,13 @@ export function MandatePanel({ selectedAsset, selectedSymbol, decimals }) {
   // The tier's longest permitted loan. publishMandate refuses a longer
   // maximum term, and the refusal used to surface only as a wallet gas error
   // (found click-testing: a 30-day Standard mandate, where Standard allows 7).
+  // The lender's consent to the insurance skim (audit L-01). Stage A
+  // placeholder: consent to the rate in force now, so publishing works as
+  // before; a lender-chosen ceiling field replaces this in the next change.
+  const { data: currentSkimBps } = useReadContract({
+    address: contracts.vaultFactory, abi: factoryAbi, functionName: "insuranceSkimRateBps",
+  });
+
   const { data: tierMaxTerm } = useReadContract({
     address: contracts.assetRegistry, abi: ASSET_REGISTRY_ABI,
     functionName: "maxTermForTier",
@@ -226,6 +233,7 @@ export function MandatePanel({ selectedAsset, selectedSymbol, decimals }) {
       minDepositBps: BigInt(preview.minDepositBps),
       minAprBps: BigInt(preview.minAprBps),
       totalCapacity: total,
+      maxInsuranceSkimRateBps: currentSkimBps ?? 0n,
     };
 
     // Dry-run first, so a refusal shows the contract's own reason rather than

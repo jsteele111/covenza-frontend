@@ -4,7 +4,7 @@ React interface for the [Covenza](https://github.com/jsteele111/covenza-backend)
 
 **Live: [covenza.xyz](https://covenza.xyz)** · [Protocol dashboard](https://covenza.xyz/dashboard) (no wallet required)
 
-Contracts and tests live in the separate [covenza-backend](https://github.com/jsteele111/covenza-backend) repository. This interface targets the contracts frozen for audit at tag `audit-freeze-2026-10`; its ABIs in `src/config/abi/` are exported from that build.
+Contracts and tests live in the separate [covenza-backend](https://github.com/jsteele111/covenza-backend) repository. This interface targets the audit-remediated contracts (`covenza-backend` branch `audit-fixes`, commit `c042518`): the contracts frozen for the Zealynx audit at tag `audit-freeze-2026-10`, with the fixes for its findings applied. Its ABIs in `src/config/abi/` are exported from that build.
 
 ---
 
@@ -88,7 +88,7 @@ Anything prefixed `VITE_` is compiled into the public bundle and readable by any
 
 **Amounts are formatted from contract-reported decimals**, never assumed.
 
-**ABIs are exported, not hand-written.** `config/abis.js` imports the JSON ABIs from the frozen build; only the ERC-20 and Uniswap fragments are parsed from strings.
+**ABIs are exported, not hand-written.** `config/abis.js` imports the JSON ABIs from the audit-remediated build; only the ERC-20 and Uniswap fragments are parsed from strings.
 
 ---
 
@@ -103,6 +103,6 @@ Deployed on Netlify as a static site. `netlify.toml` carries a catch-all rewrite
 ## Known limitations
 
 - **Testnet only**, against test tokens and a Uniswap V3 deployment the project controls.
-- **Not yet independently audited.** The contracts are frozen for audit.
+- **Audit in progress.** Audited by Zealynx; fixes for its findings are under verification and the final report is pending.
 - **Vault history is scoped to the current factory.** Vaults deployed by an earlier factory don't appear.
 - **In-kind handovers are found from event logs**, read from block 0. On a long chain an RPC with a block-range limit may refuse that read; the claim panel then shows only loan-asset payouts.

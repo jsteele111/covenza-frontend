@@ -10,9 +10,11 @@ const factoryAbi = VAULT_FACTORY_ABI;
  *
  * Two things this deliberately does NOT do.
  *
- * It does not show a mandate's offered size. It shows quoteMandateFillable,
- * which is min(allowance, balance, per-fill maximum, remaining capacity) read
- * live. A lender's capital stays
+ * It does not show a mandate's offered size. It shows quoteMandatePrincipalCapacity
+ * (renamed from quoteMandateFillable, audit L-04): min(allowance, balance,
+ * per-fill maximum, remaining capacity) read live, and zero once what remains
+ * is below the mandate's minimum. It is an upper bound on principal, not a
+ * promise a particular fill succeeds; previewMandateFill answers that. A lender's capital stays
  * in their own wallet and an allowance can be revoked for free at any moment,
  * so a board displaying intent rather than capacity fills up with offers that
  * cannot be taken — the failure mode that hollowed out NFT bid books.
@@ -44,7 +46,7 @@ export function useMandates({ lenderFilter, onlyLive = true } = {}) {
     contracts: ids.flatMap((id) => [
       { address: contracts.vaultFactory, abi: factoryAbi, functionName: "mandate", args: [BigInt(id)] },
       { address: contracts.vaultFactory, abi: factoryAbi, functionName: "isMandateLive", args: [BigInt(id)] },
-      { address: contracts.vaultFactory, abi: factoryAbi, functionName: "quoteMandateFillable", args: [BigInt(id)] },
+      { address: contracts.vaultFactory, abi: factoryAbi, functionName: "quoteMandatePrincipalCapacity", args: [BigInt(id)] },
     ]),
     query: { enabled: ready && total > 0, refetchInterval: 15000 },
   });
@@ -87,6 +89,9 @@ export function useMandates({ lenderFilter, onlyLive = true } = {}) {
         totalCapacity: terms.totalCapacity,
         filled: terms.filled,
         remaining: terms.totalCapacity > terms.filled ? terms.totalCapacity - terms.filled : 0n,
+
+        // The highest insurance skim rate the lender consented to (audit L-01).
+        maxInsuranceSkimRateBps: Number(terms.maxInsuranceSkimRateBps ?? 0n),
 
         isLive: data?.[i * 3 + 1]?.result === true,
         fillable: data?.[i * 3 + 2]?.result ?? 0n,

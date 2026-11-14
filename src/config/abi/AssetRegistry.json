@@ -140,6 +140,25 @@
    {
     "indexed": false,
     "internalType": "uint256",
+    "name": "previousWindow",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint256",
+    "name": "newWindow",
+    "type": "uint256"
+   }
+  ],
+  "name": "InsuredWindowUpdated",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": false,
+    "internalType": "uint256",
     "name": "previousBps",
     "type": "uint256"
    },
@@ -151,6 +170,31 @@
    }
   ],
   "name": "MaxEntryImpactUpdated",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "address",
+    "name": "tokenA",
+    "type": "address"
+   },
+   {
+    "indexed": true,
+    "internalType": "address",
+    "name": "tokenB",
+    "type": "address"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint128",
+    "name": "minLiquidity",
+    "type": "uint128"
+   }
+  ],
+  "name": "MinPoolLiquidityUpdated",
   "type": "event"
  },
  {
@@ -642,6 +686,19 @@
   "type": "function"
  },
  {
+  "inputs": [],
+  "name": "insuredWindow",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
   "inputs": [
    {
     "internalType": "bytes32",
@@ -756,6 +813,30 @@
     "internalType": "uint256",
     "name": "",
     "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "address",
+    "name": "_tokenA",
+    "type": "address"
+   },
+   {
+    "internalType": "address",
+    "name": "_tokenB",
+    "type": "address"
+   }
+  ],
+  "name": "minPoolLiquidity",
+  "outputs": [
+   {
+    "internalType": "uint128",
+    "name": "",
+    "type": "uint128"
    }
   ],
   "stateMutability": "view",
@@ -978,11 +1059,47 @@
   "inputs": [
    {
     "internalType": "uint256",
+    "name": "_window",
+    "type": "uint256"
+   }
+  ],
+  "name": "setInsuredWindow",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
     "name": "_newBps",
     "type": "uint256"
    }
   ],
   "name": "setMaxEntryImpactBps",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "address",
+    "name": "_tokenA",
+    "type": "address"
+   },
+   {
+    "internalType": "address",
+    "name": "_tokenB",
+    "type": "address"
+   },
+   {
+    "internalType": "uint128",
+    "name": "_minLiquidity",
+    "type": "uint128"
+   }
+  ],
+  "name": "setMinPoolLiquidity",
   "outputs": [],
   "stateMutability": "nonpayable",
   "type": "function"

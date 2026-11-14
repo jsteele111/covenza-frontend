@@ -7,8 +7,11 @@ import assetRegistryAbi from "./abi/AssetRegistry.json";
 import insurancePoolAbi from "./abi/InsurancePool.json";
 import vaultLensAbi from "./abi/VaultLens.json";
 
-// Covenza's own contracts: exact ABIs exported from the build of the commit
-// frozen for audit (tag audit-freeze-2026-10, fef1abc).
+// Covenza's own contracts: exact ABIs exported from the build of the audit
+// remediation baseline (covenza-backend audit-fixes, c042518). These differ
+// from the freeze (fef1abc) in: publishMandate's skim ceiling (L-01),
+// quoteMandatePrincipalCapacity and previewMandateFill (L-04), held insurance
+// (Q8/L-06), the insured window (M-06) and pool minimums (M-01).
 //
 // These used to be hand-written human-readable fragments, kept "to only what
 // the front-end calls". That is how the frontend drifted out of step with the

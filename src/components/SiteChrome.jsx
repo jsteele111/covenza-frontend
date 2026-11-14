@@ -59,7 +59,7 @@ export function TestnetBar() {
       <div className="page">
         <p>
           <strong>Testnet.</strong> Runs on Robinhood Chain testnet with test tokens of no value.
-          The protocol has not been independently audited.
+          Audited by Zealynx — fixes under verification, final report pending.
         </p>
         <button type="button" className="icon-btn" onClick={dismiss} aria-label="Dismiss testnet notice">
           <IconX size={16} aria-hidden="true" />
@@ -214,8 +214,8 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
 
         <div className="drawer-foot">
           <p className="note" style={{ margin: 0 }}>
-            Robinhood Chain testnet. Test tokens only — nothing here involves real money, and the
-            protocol has not been independently audited.
+            Robinhood Chain testnet. Test tokens only — nothing here involves real money. Audited by
+            Zealynx — fixes under verification, final report pending.
           </p>
           <a
             href={GITHUB_URL}
@@ -243,7 +243,7 @@ export function SiteFooter() {
           </Link>
           <p style={{ margin: "8px 0 0", maxWidth: "46ch", lineHeight: 1.6 }}>
             Fixed-term, low-collateral, non-liquidating lending. Built on Robinhood Chain.
-            Testnet only; not yet independently audited.
+            Testnet only. Audited by Zealynx — fixes under verification, final report pending.
           </p>
         </div>
         <nav className="footer-links" aria-label="Footer">
