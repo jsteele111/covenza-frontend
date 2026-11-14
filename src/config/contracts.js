@@ -9,12 +9,15 @@
 // deliberately NOT kept here. Pointing the new interface at the old contracts
 // would decode garbage rather than fail loudly.
 //
-// Robinhood testnet: the frozen stack, redeployed 26–27 October 2026 by
-// lending-poc's deploy-uniswap-testnet.js, deploy-robinhood-testnet.js (1-hour
-// timelock) and deploy-stock-token-testnet.js, checked with
-// verify-testnet-deploy.js. The local Hardhat node is filled in for
-// deploy-local.js. A network with PLACEHOLDER addresses says "not deployed on
-// this network" rather than showing empty data.
+// Robinhood testnet: the audit-remediated stack (covenza-backend c042518,
+// deployed from the local-test branch), redeployed 14 November 2026 by
+// deploy-robinhood-testnet.js with a 1-hour timelock against the existing
+// Uniswap deployment and test tokens, and checked with
+// verify-testnet-deploy.js. The October stack (the code frozen for audit) is
+// not ABI-compatible with this interface and is no longer referenced. The
+// local Hardhat node is filled in for deploy-local.js. A network with
+// PLACEHOLDER addresses says "not deployed on this network" rather than
+// showing empty data.
 // -----------------------------------------------------------------------
 
 const PLACEHOLDER = "0x0000000000000000000000000000000000000000";
@@ -39,11 +42,11 @@ const CONTRACTS_BY_CHAIN = {
   // failing loudly — useDeploymentHealth checks for code before anything else.
   // -------------------------------------------------------------------
   46630: {
-    kycRegistry:   "0xE67Da97d9d9A56032Dc08c01F0AA0f12E6A0A641",
-    assetRegistry: "0x3910c7fa358212dF4A629d4F809cdAE643619926",
-    insurancePool: "0x0eeB323aeD8b830817A74BE4eBbdfc97940d4214",
-    vaultFactory:  "0xff2273b60b69DaB7d106027b4735ddeA2e421a4d",
-    vaultLens:     "0x92ebA00eC7d12A5fEF6b550e2017c2fCb6379aae",
+    kycRegistry:   "0x2c3D42c27b70AB4b86bCb108d6DA23673d1f802f",
+    assetRegistry: "0x6a29b61D2009ec4A9231da28E58cfD201Bb54Cc2",
+    insurancePool: "0xbd21aBe3e9e312CDabf34d7770287FBdfd6A79d0",
+    vaultFactory:  "0x0BDcD69D47a42aD889867A0B8f1Ea0f81f8d7272",
+    vaultLens:     "0x6d37CBB5C83dcBdC31f7f99C466E62f619B2644e",
     treasury:      "0x2e6075b0B10c747357C2Bd58075af5e471f1f5F3",
     tokens: {
       tUSDG: "0x6ce0243a7790347C18805101947Bb10e7A4D427d",
@@ -57,8 +60,8 @@ const CONTRACTS_BY_CHAIN = {
     // Vaults are EIP-1167 clones of this implementation, which is deployed once
     // and never initialised. Recorded because a clone carries no code of its
     // own — point a contract verifier at the implementation, not at a vault.
-    vaultImplementation: "0xea81E07A7D3b56C74a84b6B742F479115a9ba7B4",
-    uniswapTwapLibrary:  "0x9DBEEAfDcDE2E8851C4aB91dBDcabf6FE1D0a848",
+    vaultImplementation: "0xa48D7502Ce991dC2d7Bc94FC3C0b214b7f9DD535",
+    uniswapTwapLibrary:  "0x49d6EaA25303E61E334235a99087e93cbc6955b5",
     // Reference only — the app reads uniswapFactory and swapRouter from
     // AssetRegistry on-chain rather than trusting these.
     uniswap: {
