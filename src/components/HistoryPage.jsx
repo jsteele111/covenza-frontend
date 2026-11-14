@@ -1,3 +1,4 @@
+import { HeldInsuranceClaim } from "./HeldInsuranceClaim.jsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAccount } from "wagmi";
@@ -51,6 +52,8 @@ export function HistoryPage() {
           <Link to="/lender">Lend</Link> and <Link to="/borrower">Borrow</Link> pages.
         </p>
       </div>
+
+      <div style={{ marginBottom: 16 }}><HeldInsuranceClaim /></div>
 
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 16 }}>
         <div className="seg" role="tablist" aria-label="Filter loans">

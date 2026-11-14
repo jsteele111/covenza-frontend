@@ -9,6 +9,7 @@ import { useSwapPreflight, explainTokenRefusal } from "../hooks/useSwapPreflight
 import { useVaultData } from "../hooks/useVaultData.js";
 import { useVaultAction } from "../hooks/useVaultAction.js";
 import { useHeldAssets } from "../hooks/useHeldAssets.js";
+import { useExposureBudget } from "../hooks/useExposureBudget.js";
 import { useEligibility } from "../hooks/useEligibility.js";
 import { useAttesters } from "../hooks/useAttesters.js";
 import { useChainNow } from "../hooks/useChainNow.js";
@@ -240,6 +241,15 @@ export function BorrowerTab() {
   // conditional and several of those returns fire before a vault exists.
   const parsedSwapIn = tryParseUnits(swapAmountIn, vault?.decimals);
 
+  // The shared exposure budget across holdings (audit M-07), and the room it
+  // leaves for the asset being bought. Before this, the form found out only
+  // from a refused swap.
+  const budget = useExposureBudget(vault, heldAssets, swapAsset || undefined);
+  const budgetRoom =
+    budget.ready && budget.roomForTarget !== undefined && vault
+      ? (budget.roomForTarget < vault.investableRemaining ? budget.roomForTarget : vault.investableRemaining)
+      : undefined;
+
   const { data: swapQuote } = useReadContract({
     address: contracts.vaultLens,
     abi: VAULT_LENS_ABI,
@@ -397,6 +407,10 @@ export function BorrowerTab() {
     ? "Enter a minimum output amount."
     : parsedSwapIn > vault.investableRemaining
     ? `Exceeds investable balance (${formatTokenAmount(vault.investableRemaining, vault.decimals)} ${vault.symbol}).`
+    : budget.blocked
+    ? "A holding cannot be priced right now, so the vault accepts no new purchases until it reprices or is sold. Selling is always allowed."
+    : budgetRoom !== undefined && parsedSwapIn > budgetRoom
+    ? `That is more than this loan's investment limit allows in ${symbolForToken(chainId, swapAsset)}: at most about ${formatTokenAmount(budgetRoom, vault.decimals)} ${vault.symbol} more.`
     : swapChecking
     ? "Checking with the contract…"
     : swapPreflight.status === "would-revert"
@@ -518,6 +532,8 @@ export function BorrowerTab() {
               </p>
             )}
           </Field>
+
+          <InvestmentLimit vault={vault} budget={budget} budgetRoom={budgetRoom} targetSymbol={symbolForToken(chainId, swapAsset)} onUseMax={(v) => setSwapAmountIn(v)} />
 
           {swapFee ? (
             <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 12px", lineHeight: 1.5 }}>
@@ -911,4 +927,45 @@ function explainSwapBackRefusal(reason) {
     return "The pool cannot fill this at the TWAP less the tolerance right now. Try a smaller amount, or wait for the price to settle.";
   }
   return reason;
+}
+
+
+/**
+ * The loan's investment limit (audit M-07), in plain terms: how much of it
+ * the holdings use, and how much more of the chosen asset can be bought.
+ */
+function InvestmentLimit({ vault, budget, budgetRoom, targetSymbol, onUseMax }) {
+  if (!budget.ready || budget.loading) return null;
+  const pct = budget.usedBps / 100;
+  const capPct = budget.targetCapBps !== undefined ? budget.targetCapBps / 100 : undefined;
+  return (
+    <div style={{ background: "var(--ink)", border: "1px solid var(--hairline)", borderRadius: 8, padding: "10px 12px", margin: "0 0 12px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+        <span style={{ fontSize: 12, color: "var(--parch)", fontWeight: 600 }}>Investment limit used</span>
+        <span className="mono" style={{ fontSize: 12, color: "var(--parch)" }}>{pct.toFixed(1)}%</span>
+      </div>
+      <div style={{ height: 6, background: "var(--hairline)", borderRadius: 3, margin: "6px 0 8px", overflow: "hidden" }}>
+        <div style={{ width: `${Math.min(100, pct)}%`, height: "100%", background: pct >= 99.5 ? "var(--brick)" : "var(--brass)" }} />
+      </div>
+      {budgetRoom !== undefined && targetSymbol && (
+        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0, lineHeight: 1.5 }}>
+          You can buy about{" "}
+          <button type="button" onClick={() => onUseMax(formatUnitsPlain(budgetRoom, vault.decimals))}
+            style={{ background: "none", border: "none", padding: 0, color: "var(--brass)", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>
+            {formatTokenAmount(budgetRoom, vault.decimals)} {vault.symbol}
+          </button>{" "}
+          more of {targetSymbol}
+          {capPct !== undefined && <> (its tier allows up to {capPct}% of the loan on its own)</>}.
+          Holdings share one limit, so riskier assets use it up faster. Selling frees it again.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function formatUnitsPlain(value, decimals) {
+  const d = BigInt(decimals ?? 18);
+  const whole = value / 10n ** d;
+  const frac = (value % 10n ** d).toString().padStart(Number(d), "0").slice(0, 4).replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : `${whole}`;
 }

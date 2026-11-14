@@ -67,7 +67,25 @@ export function VaultStatement({ vault }) {
           </>
         )}
         <Row label="Deadline" value={vault.isSettled ? "Settled" : formatCountdown(vault.deadline, chainNow)} />
+        {!vault.isSettled && vault.insuredUntil !== undefined && (
+          <Row
+            label="Insurance cover ends"
+            value={insuredText(vault.insuredUntil, chainNow)}
+          />
+        )}
       </div>
+
+      {/* Audit M-06: the premium buys cover for the term plus a window after
+          the deadline, so a settlement delayed by a weekend or a market
+          closure is still insured. After the window, settlement still pays
+          out the vault's own funds, but the insurance pool adds nothing. */}
+      {!vault.isSettled && vault.insuredUntil !== undefined && chainNow !== undefined && (
+        <p style={{ fontSize: 12, color: chainNow > vault.insuredUntil ? "var(--brick)" : "var(--parch-dim)", margin: "10px 0 0", lineHeight: 1.5 }}>
+          {chainNow > vault.insuredUntil
+            ? "The insured window has passed. The loan can still be settled, but the insurance pool will no longer cover a shortfall in the lender's principal."
+            : `If this loan settles at a loss larger than the deposit, the insurance pool tops up the lender's principal — provided it settles before ${new Date(vault.insuredUntil * 1000).toLocaleString()}.`}
+        </p>
+      )}
 
       {vault.isSettled && vault.depositPaid && <Outcome vault={vault} amount={amount} />}
 
@@ -96,6 +114,9 @@ function Outcome({ vault, amount }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <Row small label={inKind ? "Cash in the vault" : "Returned to the vault"} value={amount(vault.settledTotalReturned)} />
         {vault.settledInsuranceDraw > 0n && <Row small label="Insurance draw" value={amount(vault.settledInsuranceDraw)} />}
+        {vault.settledInsuranceDeferred > 0n && (
+          <Row small label="Insurance held for the lender" value={amount(vault.settledInsuranceDeferred)} />
+        )}
         <Row small label={inKind ? "Lender — cash" : "Lender received"} value={amount(vault.settledLenderPayout)} />
         <Row small label={inKind ? "Borrower — cash" : "Borrower received"} value={amount(vault.settledBorrowerPayout)} />
         <Row small label="Interest charged" value={amount(vault.settledFee)} />
@@ -103,6 +124,12 @@ function Outcome({ vault, amount }) {
         {vault.settledReferrerFee > 0n && <Row small label="Referrer fee" value={amount(vault.settledReferrerFee)} />}
         {vault.settledBounty > 0n && <Row small label="Keeper bounty" value={amount(vault.settledBounty)} />}
       </div>
+      {vault.settledInsuranceDeferred > 0n && (
+        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "10px 0 0", lineHeight: 1.5 }}>
+          The token would not let the insurance pool pay the lender at settlement, so the pool is holding
+          that amount for them. The lender claims it from the Lend page once the token allows the transfer.
+        </p>
+      )}
       {inKind && (
         <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "10px 0 0", lineHeight: 1.5 }}>
           Settled in kind: assets the vault could not sell were handed over at their TWAP value — to the
@@ -112,6 +139,11 @@ function Outcome({ vault, amount }) {
       )}
     </div>
   );
+}
+
+function insuredText(until, now) {
+  const left = formatCountdown(until, now);
+  return left === "Expired" ? "Ended" : left.replace("remaining", "left");
 }
 
 function severityColor(severity) {

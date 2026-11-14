@@ -26,6 +26,10 @@ const FIELDS = [
   "settledInKind", "settledTotalReturned", "settledInsuranceDraw",
   "settledLenderPayout", "settledBorrowerPayout", "settledFee", "settledBounty",
   "settledProtocolFee", "settledReferrerFee", "IN_KIND_LENDER_PERIOD",
+  // Audit M-06: insurance covers a settlement up to this time (deadline +
+  // the insured window, snapshotted at origination). Q8: insurance owed to
+  // the lender but held by the pool because the token refused the transfer.
+  "insuredUntil", "settledInsuranceDeferred",
 ];
 
 /**
@@ -151,6 +155,8 @@ export function useVaultData(vaultAddress) {
       lossSeverityLabel: SEVERITY_LABELS[lossSeverity] || "—",
       settledTotalReturned: get("settledTotalReturned"),
       settledInsuranceDraw: get("settledInsuranceDraw"),
+      settledInsuranceDeferred: get("settledInsuranceDeferred") ?? 0n,
+      insuredUntil: get("insuredUntil") != null ? Number(get("insuredUntil")) : undefined,
       settledLenderPayout: get("settledLenderPayout"),
       settledBorrowerPayout: get("settledBorrowerPayout"),
       settledFee: get("settledFee"),

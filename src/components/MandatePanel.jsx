@@ -48,6 +48,11 @@ export function MandatePanel({ selectedAsset, selectedSymbol, decimals }) {
   const [depositCredit, setDepositCredit] = useState("10");
   const [minDeposit, setMinDeposit]     = useState("15");
   const [minApr, setMinApr]             = useState("5");
+  // The most of their interest the lender lets the protocol take for the
+  // insurance pool (audit L-01), as a percentage. null until they type: the
+  // field then shows the rate in force, which is what they consent to by
+  // default.
+  const [skimCeiling, setSkimCeiling]   = useState(null);
 
   const { writeContract, data: hash, isPending, error, reset } = useWriteContract();
   const { data: receipt, isLoading: isConfirming } = useWaitForTransactionReceipt({ hash });
@@ -176,12 +181,21 @@ export function MandatePanel({ selectedAsset, selectedSymbol, decimals }) {
   // The tier's longest permitted loan. publishMandate refuses a longer
   // maximum term, and the refusal used to surface only as a wallet gas error
   // (found click-testing: a 30-day Standard mandate, where Standard allows 7).
-  // The lender's consent to the insurance skim (audit L-01). Stage A
-  // placeholder: consent to the rate in force now, so publishing works as
-  // before; a lender-chosen ceiling field replaces this in the next change.
+  // The lender's consent to the insurance skim (audit L-01): a share of
+  // their interest the protocol may route to the insurance pool. A fill
+  // charges the rate in force at that moment, and only while it is at or
+  // below the ceiling the lender published; above it, the mandate stops
+  // filling until they republish. Defaults to the rate in force now.
   const { data: currentSkimBps } = useReadContract({
     address: contracts.vaultFactory, abi: factoryAbi, functionName: "insuranceSkimRateBps",
+    query: { refetchInterval: 30000 },
   });
+  const currentSkimPct = currentSkimBps !== undefined ? Number(currentSkimBps) / 100 : undefined;
+  const skimText = skimCeiling ?? (currentSkimPct !== undefined ? String(currentSkimPct) : "");
+  const skimCeilingBps = skimText.trim() === "" || !Number.isFinite(Number(skimText))
+    ? undefined : Math.round(Number(skimText) * 100);
+  const skimInvalid = skimCeilingBps === undefined || skimCeilingBps < 0 || skimCeilingBps > 10000;
+  const skimBelowCurrent = !skimInvalid && currentSkimBps !== undefined && skimCeilingBps < Number(currentSkimBps);
 
   const { data: tierMaxTerm } = useReadContract({
     address: contracts.assetRegistry, abi: ASSET_REGISTRY_ABI,
@@ -233,7 +247,7 @@ export function MandatePanel({ selectedAsset, selectedSymbol, decimals }) {
       minDepositBps: BigInt(preview.minDepositBps),
       minAprBps: BigInt(preview.minAprBps),
       totalCapacity: total,
-      maxInsuranceSkimRateBps: currentSkimBps ?? 0n,
+      maxInsuranceSkimRateBps: BigInt(skimCeilingBps ?? 0),
     };
 
     // Dry-run first, so a refusal shows the contract's own reason rather than
@@ -446,12 +460,39 @@ export function MandatePanel({ selectedAsset, selectedSymbol, decimals }) {
           )}
         </div>
 
+        <p style={{ fontSize: 12, color: "var(--parch)", margin: "8px 0 8px", fontWeight: 600 }}>Insurance contribution</p>
+        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 10px", lineHeight: 1.5 }}>
+          The protocol may take a share of your interest to fund the insurance pool that
+          protects your principal.{" "}
+          {currentSkimPct !== undefined && (
+            <>It is <strong>{currentSkimPct}%</strong> of interest today. </>
+          )}
+          Set the most you agree to. If the protocol later raises it above your figure, this
+          mandate simply stops filling until you republish — you are never charged more than
+          you agreed.
+        </p>
+        <Row2>
+          <Field label="Most of your interest it may take (%)">
+            <input value={skimText} onChange={(e) => setSkimCeiling(e.target.value)} className="input" />
+          </Field>
+        </Row2>
+        {skimBelowCurrent && (
+          <p style={{ fontSize: 12, color: "var(--slate)", margin: "-4px 0 12px", lineHeight: 1.5 }}>
+            That is below today's {currentSkimPct}%, so borrowers cannot fill this mandate unless
+            the protocol lowers its rate.
+          </p>
+        )}
+
         <ActionButton
           label="Publish mandate"
-          primary={!totalBelowMax && !termTooLong}
-          disabled={totalBelowMax || termTooLong || wantedTotal === undefined}
+          primary={!totalBelowMax && !termTooLong && !skimInvalid && !skimBelowCurrent}
+          disabled={totalBelowMax || termTooLong || wantedTotal === undefined || skimInvalid || skimBelowCurrent}
           disabledReason={
-            termTooLong
+            skimInvalid
+              ? "Enter an insurance contribution between 0 and 100%."
+              : skimBelowCurrent
+              ? `Raise the insurance contribution to at least today's ${currentSkimPct}%, or the mandate cannot be filled.`
+              : termTooLong
               ? `${TIER_LABELS[maxTier]} loans can run at most ${tierMaxDays} day${tierMaxDays === 1 ? "" : "s"} — lower the longest term, or choose a safer risk ceiling.`
               : totalBelowMax
               ? "Total capacity is below the maximum per loan."
@@ -514,7 +555,14 @@ export function MandatePanel({ selectedAsset, selectedSymbol, decimals }) {
                       : m.remaining === 0n
                       ? "fully lent — no further fills"
                       : `fillable now: ${formatTokenAmount(m.fillable, decimals)} ${m.symbol}`}
+                    {" · "}insurance contribution up to {m.maxInsuranceSkimRateBps / 100}% of interest
                   </p>
+                  {m.isLive && currentSkimBps !== undefined && Number(currentSkimBps) > m.maxInsuranceSkimRateBps && (
+                    <p style={{ fontSize: 12, color: "var(--slate)", margin: "3px 0 0" }}>
+                      Paused: the protocol now takes {currentSkimPct}% of interest, above the{" "}
+                      {m.maxInsuranceSkimRateBps / 100}% you agreed. Republish to accept the new rate.
+                    </p>
+                  )}
                 </div>
                 {m.isLive && (
                   <button onClick={() => cancelOne(m.id)} disabled={busy} style={smallDangerButtonStyle}>

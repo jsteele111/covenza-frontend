@@ -9,6 +9,7 @@ import { useLenderBook } from "../hooks/useLenderBook.js";
 import { useLatestVault } from "../hooks/useLatestVault.js";
 import { useVaultSelection } from "../hooks/useVaultSelection.js";
 import { UnclaimedBanner } from "./HistoryPage.jsx";
+import { HeldInsuranceClaim } from "./HeldInsuranceClaim.jsx";
 import { Link } from "react-router-dom";
 import { useVaultData } from "../hooks/useVaultData.js";
 import { useEligibility } from "../hooks/useEligibility.js";
@@ -392,6 +393,7 @@ export function LenderTab() {
   return (
     <div>
       <UnclaimedBanner address={address} />
+      <div style={{ marginBottom: 16 }}><HeldInsuranceClaim /></div>
 
       {/* Open loans first: they have deadlines, and they are what a returning
           lender most often came to look at. Closed loans are in History. */}

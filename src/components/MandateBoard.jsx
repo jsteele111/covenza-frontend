@@ -7,11 +7,35 @@ import { formatTokenAmount, shortAddress } from "../utils/format.js";
 import { useMandates, previewMandateApr } from "../hooks/useMandates.js";
 import { ActionButton } from "./ActionButton.jsx";
 import { useChainNow } from "../hooks/useChainNow.js";
+import { useTierLimits, investableIn, formatDuration } from "../hooks/useTierLimits.js";
+import { TIER_LABELS } from "../hooks/useVaultData.js";
 
 const factoryAbi = VAULT_FACTORY_ABI;
 const erc20Abi = ERC20_ABI;
 
 const DAY = 86400;
+
+/**
+ * Plain-language reasons for VaultFactory.previewMandateFill's result codes
+ * (audit L-04). The preview runs the same checks fillMandate will, so a
+ * borrower learns why a fill would fail before signing anything, instead of
+ * from a wallet's failed gas estimate.
+ */
+const FILL_REASONS = {
+  1: "This mandate is no longer live — it has expired, been cancelled or been fully lent.",
+  2: "This mandate is reserved for a specific borrower.",
+  3: "The amount is outside the sizes this lender offers.",
+  4: "Not enough of this mandate's capacity is left for that amount.",
+  5: "The term is outside the range this lender offers.",
+  6: "The deposit is below this lender's minimum.",
+  7: "Paused by the lender's terms: the protocol's insurance contribution has risen above what this lender agreed to. It fills again once they republish.",
+  8: "You cannot borrow from your own mandate.",
+  9: "Your wallet is not currently eligible to borrow — check your verification above.",
+  10: "The lender's verification has lapsed, so this mandate cannot be filled right now.",
+  11: "That term is longer than this risk tier allows.",
+  12: "The deposit is below the protocol's minimum for this term and risk tier.",
+  13: "The lender's wallet cannot cover this loan right now (principal plus their insurance contribution). Try a smaller amount.",
+};
 
 /**
  * The board of live mandates a borrower can fill.
@@ -85,6 +109,8 @@ export function MandateBoard({ onFilled }) {
 }
 
 function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, onFilled }) {
+  const { address } = useAccount();
+  const { tiers, insuredWindowSeconds } = useTierLimits();
   // Mandate expiry is block.timestamp-based; count down against chain time.
   const chainNow = useChainNow(30);
   const [principal, setPrincipal] = useState("");
@@ -192,6 +218,47 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
 
   const apr = previewMandateApr(m, termSeconds, effectiveDepositBps, bindingBps);
 
+  const inputsReady = Boolean(parsedPrincipal) && depositAmount !== undefined && termSeconds > 0 && Boolean(address);
+
+  // The contract's own verdict on this exact fill (audit L-04): the same
+  // checks fillMandate runs, plus eligibility, tier limits and the lender's
+  // funds. Re-read every 15 seconds, because the lender's allowance and the
+  // protocol's settings can change while the borrower is deciding.
+  const { data: previewResult } = useReadContract({
+    address: contracts.vaultFactory, abi: factoryAbi, functionName: "previewMandateFill",
+    args: [BigInt(m.id), address, parsedPrincipal ?? 0n, BigInt(termSeconds || 0), true, depositAmount ?? 0n],
+    query: { enabled: inputsReady, refetchInterval: 15000 },
+  });
+  const previewCode = previewResult ? Number(previewResult[0]) : undefined;
+
+  // What the borrower pays at the fill: the deposit and the insurance
+  // premium. Since audit M-06 the premium covers the term PLUS the insured
+  // window after the deadline, so a short loan still pays for the days it is
+  // insured after it ends.
+  const { data: fillCost } = useReadContract({
+    address: contracts.vaultFactory, abi: factoryAbi, functionName: "quoteFillCost",
+    args: [BigInt(m.id), parsedPrincipal ?? 0n, BigInt(termSeconds || 0), true, depositAmount ?? 0n],
+    query: { enabled: inputsReady },
+  });
+  const premium = fillCost?.[1];
+  const payNow = premium !== undefined && depositAmount !== undefined ? depositAmount + premium : undefined;
+
+  const { data: myBalance } = useReadContract({
+    address: m.asset, abi: erc20Abi, functionName: "balanceOf", args: [address],
+    query: { enabled: Boolean(address), refetchInterval: 15000 },
+  });
+  const cannotAfford = payNow !== undefined && myBalance !== undefined && myBalance < payNow;
+
+  // How much of the loan can go into each tier the mandate permits (audit
+  // M-07). Tiers 0..maxTier, safest first.
+  const investRows = parsedPrincipal
+    ? tiers.slice(0, m.maxTier + 1).filter(Boolean).map((t) => ({
+        label: TIER_LABELS[t.tier],
+        capPct: t.capBps / 100,
+        amount: investableIn(parsedPrincipal, t.capBps),
+      }))
+    : [];
+
   const reason = !parsedPrincipal
     ? "Enter an amount to borrow."
     : parsedPrincipal > m.remaining
@@ -206,6 +273,10 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
     ? `Deposit must be at least ${m.minDepositBps / 100}%.`
     : !meetsFloor
     ? `A ${termDays}-day loan at this risk tier requires a ${floorPct}% deposit.`
+    : cannotAfford
+    ? `Your wallet holds ${formatTokenAmount(myBalance, m.decimals)} ${m.symbol}; this loan needs ${formatTokenAmount(payNow, m.decimals)} (deposit plus insurance premium).`
+    : previewCode !== undefined && previewCode !== 0
+    ? FILL_REASONS[previewCode] || "The contract would refuse this fill."
     : null;
 
   async function fill() {
@@ -339,6 +410,15 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
                 value={`${formatTokenAmount(tierFloor, m.decimals)} ${m.symbol}${floorPct ? ` (${floorPct}%)` : ""}`}
               />
             )}
+            {premium !== undefined && (
+              <Line
+                label={`Insurance premium (${termDays}d${insuredWindowSeconds ? ` + ${formatDuration(insuredWindowSeconds)} cover after` : ""})`}
+                value={`${formatTokenAmount(premium, m.decimals)} ${m.symbol}`}
+              />
+            )}
+            {payNow !== undefined && (
+              <Line label="You pay now" value={`${formatTokenAmount(payNow, m.decimals)} ${m.symbol}`} emphasis />
+            )}
             {agreedAprBps !== null && (
               <Line label="Most you agree to pay" value={`${(agreedAprBps / 100).toFixed(2)}% APR`} />
             )}
@@ -347,6 +427,22 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
               value={expiresIn > 0 ? `in ${Math.floor(expiresIn / 3600)}h ${Math.floor((expiresIn % 3600) / 60)}m` : "expired"}
             />
           </div>
+
+          {investRows.length > 0 && (
+            <div style={{ background: "var(--ink)", border: "1px solid var(--hairline)", borderRadius: 8, padding: "10px 12px", margin: "0 0 14px" }}>
+              <p style={{ fontSize: 12, color: "var(--parch)", margin: "0 0 6px", fontWeight: 600 }}>
+                How much of this loan you can invest
+              </p>
+              {investRows.map((r) => (
+                <Line key={r.label} label={`In ${r.label} assets (up to ${r.capPct}%)`} value={`${formatTokenAmount(r.amount, m.decimals)} ${m.symbol}`} />
+              ))}
+              <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "8px 0 0", lineHeight: 1.5 }}>
+                These share one limit: putting some into a riskier tier leaves less room for the
+                others. Whatever you do not invest stays in {m.symbol} in the vault, and you still
+                pay interest on the full amount borrowed — so borrow only what you plan to use.
+              </p>
+            </div>
+          )}
 
           <ActionButton
             label={approving ? "Confirm fill" : "Approve and fill"}
