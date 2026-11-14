@@ -1,285 +1,290 @@
-import { useState } from "react";
-import { useChainId, useReadContract } from "wagmi";
+import { useChainId, useReadContracts } from "wagmi";
 import { useProtocolStats } from "../hooks/useProtocolStats.js";
+import { useTierLimits, formatDuration as formatWindow } from "../hooks/useTierLimits.js";
 import { getContractsForChain } from "../config/contracts.js";
 import { ASSET_REGISTRY_ABI } from "../config/abis.js";
 import { TIER_LABELS } from "../hooks/useVaultData.js";
-import { formatTokenAmount, formatPercent, shortAddress } from "../utils/format.js";
+import { formatUnits } from "viem";
+import { formatTokenAmount, shortAddress } from "../utils/format.js";
+import { AuditBadge } from "./Trust.jsx";
 
-const DURATION_OPTIONS = [
-  { label: "7d", days: 7 },
-  { label: "30d", days: 30 },
-  { label: "90d", days: 90 },
-];
+// Terms the deposit table quotes. A tier that cannot lend that long shows a
+// dash rather than a figure for a loan nobody can take (before November 2026
+// the page offered a 90-day Blue chip quote; Blue chip lends at most 30 days).
+const QUOTE_TERMS = [1, 7, 30];
 
 /**
- * Group E3 — public, per-asset protocol dashboard. No wallet or role
- * required; this is the transparency layer the BRD's auditability (NFR-5)
- * and lender disclosure (FIN-3) requirements point at — anyone should be
- * able to see, asset by asset, how much risk buffer backs the protocol and
- * how the deposit-sizing model prices that risk, before ever connecting a
- * wallet.
+ * Public protocol dashboard. No wallet needed.
+ *
+ * November 2026 (Stage C) redesign, for a reader seeing Covenza for the first
+ * time: the headline numbers first, then how a lender is protected, then what
+ * each risk tier allows and requires, then the assets. The settlement
+ * mechanics a technical reviewer wants are still here, folded away at the
+ * bottom with the testnet caveat. Every figure is read live from the
+ * contracts; nothing on this page is typed in.
  */
 export function PublicDashboard() {
   const { isConfigured, assets, protocolConfig, isLoading } = useProtocolStats();
-  const [durationDays, setDurationDays] = useState(30);
+  const { tiers, insuredWindowSeconds } = useTierLimits();
 
   if (!isConfigured) {
     return (
       <EmptyState
         title="Dashboard not yet live"
-        message="The protocol contracts (asset registry, insurance pool, vault factory) haven't been deployed on this network yet. This view will populate automatically once their addresses are filled in after a deploy."
+        message="The protocol contracts haven't been deployed on this network yet. This view fills in automatically once they are."
       />
     );
   }
 
+  // Headline figures are in the loan asset that has lent the most (tUSDG on
+  // testnet); a reserve or principal in another asset is listed below.
+  const lead = [...assets].sort((a, b) =>
+    (b.totalPrincipal ?? 0n) > (a.totalPrincipal ?? 0n) ? 1 : -1
+  ).find((a) => (a.reserve ?? 0n) > 0n || (a.totalPrincipal ?? 0n) > 0n) || assets[0];
+  const activeLoans = assets.reduce((n, a) => n + (a.activeVaults || 0), 0);
+  const amt = (v, a) => (a && v !== undefined ? `${headline(v, a.decimals)} ${a.symbol}` : "—");
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
       <div>
-        <p className="serif" style={{ fontSize: 20, fontWeight: 500, margin: "0 0 4px" }}>
-          Protocol dashboard
+        <h1 className="serif" style={{ fontSize: 30, fontWeight: 500, margin: "0 0 8px" }}>Protocol dashboard</h1>
+        <p className="note" style={{ fontSize: 13.5, margin: "0 0 12px", maxWidth: "70ch" }}>
+          The figures that underwrite every loan, read live from the contracts — the same for anyone,
+          before they lend or borrow.
         </p>
-        <p style={{ fontSize: 13, color: "var(--parch-dim)", margin: 0, lineHeight: 1.5 }}>
-          Per-asset risk buffer, enforced deposit floors, and on-chain settlement configuration —
-          the same figures underwriting every vault, visible to anyone before they lend or borrow.
-        </p>
+        <AuditBadge />
       </div>
 
-      {/* Several values below are tuned so that settlement paths are reachable
-          within a single sitting — a 90-second grace period is not a protocol
-          parameter, it is a demo convenience. Left unqualified, a page headed
-          "the same figures underwriting every vault" invites a reader to take
-          them for the product's real settings. */}
-      <div
-        style={{
-          border: "1px solid var(--hairline)",
-          borderLeft: "3px solid var(--brass)",
-          borderRadius: 8,
-          padding: "10px 14px",
-          background: "var(--panel)",
-        }}
-      >
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0, lineHeight: 1.6 }}>
-          <span style={{ color: "var(--brass)", fontWeight: 600 }}>Testnet values.</span>{" "}
-          The TWAP window, grace period and keeper bounty below are deliberately short and steep so
-          that every settlement path can be exercised in one sitting. Production requires a
-          30-minute TWAP window and a grace period measured in hours; the deploy guard refuses
-          anything shorter.
-        </p>
+      <div className="kpi-grid">
+        <Kpi label="Insurance reserve" value={lead ? amt(lead.reserve, lead) : "—"} sub="Backs lenders after the borrower's deposit" />
+        <Kpi label="Loans written" value={protocolConfig?.totalVaults ?? "—"} sub={`${activeLoans} open now`} />
+        <Kpi label="Lent to date" value={lead ? amt(lead.totalPrincipal, lead) : "—"} sub={lead ? `${amt(lead.activePrincipal, lead)} outstanding` : ""} />
+        <Kpi label="Assets listed" value={assets.length || "—"} sub="Each with a risk tier and an approved pool" />
       </div>
 
-      <ProtocolConfigStrip config={protocolConfig} isLoading={isLoading} />
+      <Protection config={protocolConfig} windowSeconds={insuredWindowSeconds} />
 
-      <div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0 }}>
-            Minimum deposit required for
+      <TierTable tiers={tiers} assets={assets} />
+
+      <AssetTable assets={assets} isLoading={isLoading} />
+
+      <details className="tech card">
+        <summary>Settlement mechanics and testnet settings</summary>
+        <div style={{ marginTop: 14 }}>
+          {/* Several values are tuned so that settlement paths are reachable
+              in a single sitting; left unqualified they read as the product's
+              real settings. */}
+          <p className="note" style={{ fontSize: 12.5, margin: "0 0 14px", lineHeight: 1.6 }}>
+            <span style={{ color: "var(--brass)", fontWeight: 600 }}>Testnet values.</span>{" "}
+            The price window, grace period and keeper bounty are deliberately short and steep so that
+            every settlement path can be exercised in one sitting. Production requires a 30-minute
+            price window and a grace period measured in hours; the deploy guard refuses anything shorter.
           </p>
-          <DurationSwitcher value={durationDays} onChange={setDurationDays} />
+          <ConfigGrid config={protocolConfig} />
         </div>
-
-        {isLoading && assets.length === 0 && (
-          <p style={{ fontSize: 12, color: "var(--parch-dim)" }}>Loading protocol data...</p>
-        )}
-
-        {!isLoading && assets.length === 0 && (
-          <EmptyState
-            title="No whitelisted assets yet"
-            message="The asset registry is deployed but no assets have been whitelisted. Check back once the operator adds one."
-          />
-        )}
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
-          {assets.map((asset) => (
-            <AssetCard key={asset.address} asset={asset} durationDays={durationDays} />
-          ))}
-        </div>
-      </div>
-
-      {/* Every figure above is read live from the registry and the pool. The
-          footnote this replaced cited a bundled model dated 23 July whose
-          asset cohort was never deployed on this chain. */}
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0, lineHeight: 1.6 }}>
-        All figures read live from the asset registry and insurance pool. Deposit floors are
-        computed on chain from each tier's assumed volatility and the square root of term, and are
-        enforced at origination.
-      </p>
+      </details>
     </div>
   );
 }
 
-function AssetCard({ asset, durationDays }) {
+function Kpi({ label, value, sub }) {
+  return (
+    <div className="kpi">
+      <p className="label">{label}</p>
+      <p className="value">{value}</p>
+      {sub && <p className="sub">{sub}</p>}
+    </div>
+  );
+}
+
+/** The order in which a lender's principal is protected, with the live caps. */
+function Protection({ config, windowSeconds }) {
+  const cap = config?.drawCapBps != null ? formatPercent(Number(config.drawCapBps) / 10000) : "—";
+  const share = config?.maxDrawShareBps != null ? formatPercent(Number(config.maxDrawShareBps) / 10000) : "—";
+  return (
+    <div className="card">
+      <p style={{ fontSize: 14, fontWeight: 600, margin: "0 0 4px" }}>How a lender is protected</p>
+      <p className="note" style={{ fontSize: 12.5, margin: "0 0 14px" }}>
+        If a loan settles at a loss, it is absorbed in this order.
+      </p>
+      <div className="layers">
+        <div className="layer">
+          <span className="n">01</span>
+          <h4>The borrower's deposit</h4>
+          <p>Takes the first loss, in full. Its size is set by the riskiest assets allowed and the length of the loan — see the table below.</p>
+        </div>
+        <div className="layer">
+          <span className="n">02</span>
+          <h4>The insurance pool</h4>
+          <p>
+            Tops up the lender's principal: up to {cap} of it per loan, and no single payout takes more
+            than {share} of the reserve. Covers loans settled up to{" "}
+            {windowSeconds !== undefined ? formatWindow(windowSeconds) : "a set window"} after their deadline.
+          </p>
+        </div>
+        <div className="layer">
+          <span className="n">03</span>
+          <h4>The lender</h4>
+          <p>Bears any loss beyond both. Interest is not insured — only principal.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** What each tier allows and requires, read from the registry. */
+function TierTable({ tiers, assets }) {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
-
-  // The floor the contract will ACTUALLY enforce for this asset's tier at this
-  // term — not a recommendation from a bundled table.
-  //
-  // The table it replaced was keyed by symbol and listed ETH, WBTC, USDC and
-  // USDT: the Arbitrum Sepolia cohort. None of them are deployed, so every
-  // card on this page read "no deposit-sizing data published for this asset
-  // yet" while the protocol was perfectly capable of stating the number. The
-  // deposit floor also stopped being advisory when it moved on chain — it is
-  // refused at origination now, so quoting anything else would be wrong even
-  // if the table had been current.
-  const { data: floorBps } = useReadContract({
-    address: contracts.assetRegistry,
-    abi: ASSET_REGISTRY_ABI,
-    functionName: "minimumDepositBpsForTier",
-    args: [asset.tier ?? 0, BigInt(durationDays * 86400)],
-    query: { enabled: asset.tier !== undefined },
+  const { data } = useReadContracts({
+    contracts: [0, 1, 2].flatMap((t) => QUOTE_TERMS.map((d) => ({
+      address: contracts.assetRegistry, abi: ASSET_REGISTRY_ABI,
+      functionName: "minimumDepositBpsForTier", args: [t, BigInt(d * 86400)],
+    }))),
+    query: { refetchInterval: 60000 },
   });
+  const floor = (t, i) => data?.[t * QUOTE_TERMS.length + i]?.result;
 
   return (
-    <div style={cardStyle}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 }}>
-        <span className="serif" style={{ fontSize: 16, fontWeight: 600, color: "var(--parch)" }}>
-          {asset.symbol}
-        </span>
-        <span className="mono" style={{ fontSize: 11, color: "var(--parch-dim)" }}>
-          {shortAddress(asset.address)}
-        </span>
+    <div className="card">
+      <p style={{ fontSize: 14, fontWeight: 600, margin: "0 0 4px" }}>Risk tiers</p>
+      <p className="note" style={{ fontSize: 12.5, margin: "0 0 14px", maxWidth: "75ch" }}>
+        A lender chooses the riskiest tier a borrower may trade into. The tier sets how much of the loan can
+        be invested, how long the loan may run, the minimum deposit and the insurance premium. The deposit
+        rises with the square root of the term and is enforced by the contract, not advised.
+      </p>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Tier</th>
+              <th>Assets</th>
+              <th className="num">Invest up to</th>
+              <th className="num">Longest loan</th>
+              {QUOTE_TERMS.map((d) => <th key={d} className="num">Deposit · {d}d</th>)}
+              <th className="num">Premium / yr</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[0, 1, 2].map((t) => {
+              const cfg = tiers[t];
+              const listed = assets.filter((a) => a.tier === t).map((a) => a.symbol);
+              return (
+                <tr key={t}>
+                  <td>{TIER_LABELS[t]}</td>
+                  <td style={{ color: "var(--parch-dim)" }}>{listed.length ? listed.join(", ") : "—"}</td>
+                  <td className="num">{cfg ? `${cfg.capBps / 100}%` : "—"}</td>
+                  <td className="num">{cfg ? formatWindow(cfg.maxTermSeconds) : "—"}</td>
+                  {QUOTE_TERMS.map((d, i) => {
+                    const allowed = cfg && d * 86400 <= cfg.maxTermSeconds;
+                    const f = floor(t, i);
+                    return (
+                      <td key={d} className="num" style={allowed ? undefined : { color: "var(--parch-dim)" }}>
+                        {!cfg ? "—" : !allowed ? "n/a" : f === undefined ? "—" : `${(Number(f) / 100).toFixed(1)}%`}
+                      </td>
+                    );
+                  })}
+                  <td className="num">{cfg ? formatPercent(cfg.premiumBps / 10000) : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 12, borderTop: "1px solid var(--hairline)" }}>
-        <Row
-          label="Insurance reserve (risk buffer)"
-          value={`${formatTokenAmount(asset.reserve, asset.decimals)} ${asset.symbol}`}
-        />
-        <Row label="Active vaults / total" value={`${asset.activeVaults} / ${asset.totalVaults}`} />
-        <Row
-          label="Active principal"
-          value={`${formatTokenAmount(asset.activePrincipal, asset.decimals)} ${asset.symbol}`}
-        />
-        <Row
-          label="Total principal (all-time)"
-          value={`${formatTokenAmount(asset.totalPrincipal, asset.decimals)} ${asset.symbol}`}
-        />
-      </div>
-
-      <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--hairline)" }}>
-        <Row
-          label="Risk tier"
-          value={asset.tier === undefined ? "—" : (TIER_LABELS[asset.tier] || `Tier ${asset.tier}`)}
-        />
-        <Row
-          label={`Minimum deposit at ${durationDays}d`}
-          value={floorBps === undefined ? "—" : `${(Number(floorBps) / 100).toFixed(1)}%`}
-        />
-        <p style={{ fontSize: 12, color: "var(--slate)", margin: "8px 0 0", lineHeight: 1.5 }}>
-          Enforced at origination, not advisory. Rises with the square root of term.
-        </p>
-      </div>
+      <p className="note" style={{ fontSize: 12, margin: "10px 0 0" }}>
+        "Invest up to" is a shared limit: a vault's holdings together may use it once, so mixing in a safer
+        asset lets more of the loan be invested, never more risk. n/a: longer than the tier allows.
+      </p>
     </div>
   );
 }
 
-function ProtocolConfigStrip({ config, isLoading }) {
-  if (isLoading && !config) {
-    return (
-      <div style={cardStyle}>
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0 }}>Loading protocol configuration...</p>
-      </div>
-    );
-  }
-  if (!config) return null;
+function AssetTable({ assets, isLoading }) {
+  return (
+    <div className="card">
+      <p style={{ fontSize: 14, fontWeight: 600, margin: "0 0 14px" }}>Assets</p>
+      {isLoading && assets.length === 0 && <p className="note" style={{ margin: 0 }}>Loading…</p>}
+      {!isLoading && assets.length === 0 && <p className="note" style={{ margin: 0 }}>No assets listed yet.</p>}
+      {assets.length > 0 && (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th>Tier</th>
+                <th className="num">Insurance reserve</th>
+                <th className="num">Open loans</th>
+                <th className="num">Lent to date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {assets.map((a) => (
+                <tr key={a.address}>
+                  <td>
+                    {a.symbol}{" "}
+                    <span className="mono" style={{ fontSize: 11, color: "var(--parch-dim)" }}>{shortAddress(a.address)}</span>
+                  </td>
+                  <td>{a.tier === undefined ? "—" : TIER_LABELS[a.tier]}</td>
+                  <td className="num">{formatTokenAmount(a.reserve, a.decimals)}</td>
+                  <td className="num">{a.activeVaults}</td>
+                  <td className="num">{formatTokenAmount(a.totalPrincipal, a.decimals)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
 
+function ConfigGrid({ config }) {
+  if (!config) return <p className="note" style={{ margin: 0 }}>Loading…</p>;
+  const pct = (bps) => (bps != null ? formatPercent(Number(bps) / 10000) : "—");
   const items = [
-    { label: "Total vaults ever", value: config.totalVaults },
-    { label: "TWAP window", value: config.twapWindow != null ? formatDuration(Number(config.twapWindow)) : "—" },
-    { label: "TWAP tolerance", value: config.twapToleranceBps != null ? formatPercent(Number(config.twapToleranceBps) / 10000) : "—" },
-    { label: "Swap-back grace period", value: config.swapBackGracePeriod != null ? formatDuration(Number(config.swapBackGracePeriod)) : "—" },
-    { label: "Keeper bounty rate", value: config.bountyRatePerHourBps != null ? `${formatPercent(Number(config.bountyRatePerHourBps) / 10000)}/hr` : "—" },
-    { label: "Keeper bounty cap", value: config.bountyCapBps != null ? formatPercent(Number(config.bountyCapBps) / 10000) : "—" },
-    { label: "Insurance draw cap (of principal)", value: config.drawCapBps != null ? formatPercent(Number(config.drawCapBps) / 10000) : "—" },
-    { label: "Insurance draw cap (of reserve)", value: config.maxDrawShareBps != null ? formatPercent(Number(config.maxDrawShareBps) / 10000) : "—" },
-    ...["Blue chip", "Standard", "Speculative"].map((tier, i) => ({
-      label: `Insurance premium — ${tier}`,
-      value: config.premiumBps?.[i] != null ? `${formatPercent(Number(config.premiumBps[i]) / 10000)}/yr` : "—",
-    })),
-    // Only shown if someone turns it on; at zero it is noise.
+    { label: "Price window (TWAP)", value: config.twapWindow != null ? formatDuration(Number(config.twapWindow)) : "—" },
+    { label: "Price tolerance", value: pct(config.twapToleranceBps) },
+    { label: "Grace period after deadline", value: config.swapBackGracePeriod != null ? formatDuration(Number(config.swapBackGracePeriod)) : "—" },
+    { label: "Keeper bounty rate", value: config.bountyRatePerHourBps != null ? `${pct(config.bountyRatePerHourBps)}/hr` : "—" },
+    { label: "Keeper bounty cap", value: pct(config.bountyCapBps) },
+    { label: "Insurance cap (of principal)", value: pct(config.drawCapBps) },
+    { label: "Insurance cap (of reserve)", value: pct(config.maxDrawShareBps) },
     ...(config.insuranceSkimRateBps > 0n
-      ? [{ label: "Lender insurance skim", value: formatPercent(Number(config.insuranceSkimRateBps) / 10000) }]
+      ? [{ label: "Lender insurance contribution", value: `${pct(config.insuranceSkimRateBps)} of interest` }]
       : []),
   ];
-
   return (
-    <div style={cardStyle}>
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 12px" }}>
-        Protocol-wide settlement configuration
-      </p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 10 }}>
-        {items.map((item) => (
-          <div key={item.label}>
-            <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 2px" }}>{item.label}</p>
-            <p className="mono" style={{ fontSize: 14, color: "var(--parch)", margin: 0 }}>{item.value}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function DurationSwitcher({ value, onChange }) {
-  return (
-    <div
-      style={{
-        display: "inline-flex",
-        background: "var(--panel)",
-        border: "0.5px solid var(--hairline)",
-        borderRadius: 8,
-        padding: 3,
-      }}
-    >
-      {DURATION_OPTIONS.map((opt) => {
-        const active = value === opt.days;
-        return (
-          <button
-            key={opt.days}
-            onClick={() => onChange(opt.days)}
-            style={{
-              border: "none",
-              borderRadius: 6,
-              padding: "4px 12px",
-              fontSize: 12,
-              cursor: "pointer",
-              background: active ? "var(--brass)" : "transparent",
-              color: active ? "#1C1C1A" : "var(--parch-dim)",
-              fontWeight: active ? 600 : 400,
-            }}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function Row({ label, value }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-      <span style={{ fontSize: 12, color: "var(--parch-dim)" }}>{label}</span>
-      <span className="mono" style={{ fontSize: 13, color: "var(--parch)", textAlign: "right" }}>{value}</span>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 12 }}>
+      {items.map((item) => (
+        <div key={item.label}>
+          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 2px" }}>{item.label}</p>
+          <p className="mono" style={{ fontSize: 14, color: "var(--parch)", margin: 0 }}>{item.value}</p>
+        </div>
+      ))}
     </div>
   );
 }
 
 function EmptyState({ title, message }) {
   return (
-    <div style={{ background: "var(--panel)", borderRadius: 10, border: "1px solid var(--hairline)", padding: "24px 20px", textAlign: "center" }}>
+    <div className="card" style={{ textAlign: "center" }}>
       {title && <p style={{ fontSize: 14, color: "var(--parch)", margin: "0 0 8px", fontWeight: 600 }}>{title}</p>}
       <p style={{ fontSize: 13, color: "var(--parch-dim)", margin: 0, lineHeight: 1.5 }}>{message}</p>
     </div>
   );
 }
 
-const cardStyle = {
-  background: "var(--panel)",
-  borderRadius: "var(--radius)",
-  border: "1px solid var(--hairline)",
-  padding: "18px 20px",
-};
+/** "10%", "2.5%", "0.25%": a percentage from basis points, no trailing zeros. */
+function formatPercent(fraction) {
+  if (fraction === undefined || fraction === null || Number.isNaN(fraction)) return "—";
+  return `${Number((fraction * 100).toFixed(2))}%`;
+}
+
+/** A headline amount: whole units with separators, two decimals below 1,000. */
+function headline(value, decimals) {
+  const n = Number(formatUnits(value, decimals ?? 18));
+  return n.toLocaleString("en-US", { maximumFractionDigits: n >= 1000 ? 0 : 2 });
+}
 
 /**
  * Seconds in the largest unit that reads cleanly: "90 s", "1.5 min", "2 h".

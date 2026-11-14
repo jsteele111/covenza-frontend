@@ -62,6 +62,13 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* The hero glow is 140vw wide. Clipping sideways at the root stops phones
+   scrolling horizontally (found November 2026) while the glow still reaches
+   the screen edge; clip, unlike hidden, leaves the sticky header working. */
+#root {
+  overflow-x: clip;
+}
+
 body.no-scroll {
   overflow: hidden;
 }
@@ -886,4 +893,221 @@ input[type="checkbox"] {
   margin-bottom: 16px;
   font-size: 13px;
   color: var(--parch);
+}
+
+/* --- Stage C (November 2026): demo polish ---------------------------------- */
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+  gap: 40px;
+  align-items: center;
+}
+
+@media (max-width: 960px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+.example-card {
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.example-card .kicker {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brass);
+  margin: 0 0 6px;
+}
+
+.example-card h3 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 20px;
+  margin: 0 0 14px;
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.kv span:first-child {
+  font-size: 13px;
+  color: var(--parch-dim);
+}
+
+.kv span:last-child {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--parch);
+  text-align: right;
+}
+
+.audit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--sage);
+  border: 1px solid rgba(134, 173, 145, 0.4);
+  background: rgba(134, 173, 145, 0.08);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 860px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kpi {
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.kpi .label {
+  font-size: 12px;
+  color: var(--parch-dim);
+  margin: 0 0 6px;
+}
+
+.kpi .value {
+  font-family: var(--font-serif);
+  font-size: clamp(20px, 3vw, 26px);
+  font-weight: 500;
+  color: var(--parch);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kpi .sub {
+  font-size: 12px;
+  color: var(--parch-dim);
+  margin: 4px 0 0;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 560px;
+}
+
+.data-table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--parch-dim);
+  padding: 0 12px 10px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.data-table td {
+  padding: 11px 12px 11px 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--parch);
+  vertical-align: top;
+}
+
+.data-table td.num,
+.data-table th.num {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.data-table tr:last-child td {
+  border-bottom: none;
+}
+
+.layers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .layers {
+    grid-template-columns: 1fr;
+  }
+}
+
+.layer {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  background: var(--ink);
+}
+
+.layer .n {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--brass);
+}
+
+.layer h4 {
+  font-size: 13.5px;
+  font-weight: 600;
+  margin: 4px 0 4px;
+  color: var(--parch);
+}
+
+.layer p {
+  font-size: 12.5px;
+  color: var(--parch-dim);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.layer .amt {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  color: var(--parch);
+  margin: 0 0 4px;
+}
+
+details.tech summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--parch-dim);
+  list-style: none;
+}
+
+details.tech summary::-webkit-details-marker {
+  display: none;
+}
+
+details.tech summary::before {
+  content: "+ ";
+  color: var(--brass);
+}
+
+details.tech[open] summary::before {
+  content: "– ";
 }

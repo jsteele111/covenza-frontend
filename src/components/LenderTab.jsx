@@ -10,6 +10,7 @@ import { useLatestVault } from "../hooks/useLatestVault.js";
 import { useVaultSelection } from "../hooks/useVaultSelection.js";
 import { UnclaimedBanner } from "./HistoryPage.jsx";
 import { HeldInsuranceClaim } from "./HeldInsuranceClaim.jsx";
+import { LenderProtection } from "./LoanPanels.jsx";
 import { Link } from "react-router-dom";
 import { useVaultData } from "../hooks/useVaultData.js";
 import { useEligibility } from "../hooks/useEligibility.js";
@@ -779,6 +780,7 @@ function LenderVaultCard({ vaultAddress, onClosed }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <VaultStatement vault={vault} />
+      <LenderProtection vault={vault} />
       <VaultActions vault={vault} role="lender" onDone={() => { refetch(); onClosed?.(); }} />
     </div>
   );

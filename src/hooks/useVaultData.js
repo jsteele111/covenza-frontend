@@ -9,10 +9,16 @@ export const TIER_LABELS = { 0: "Blue chip", 1: "Standard", 2: "Speculative" };
 // hands over assets the vault could not sell, so its outcome cannot be
 // measured in the loan asset — reading cash alone reported a lender loss even
 // when the assets made the lender whole.
+//
+// November 2026: worded for a reader who has not seen the contract. 1 means
+// the position lost money (trading fees count) but the deposit covered it, so
+// the lender was repaid in full; 2 means the loss went past the deposit — the
+// insurance pool may still have made the lender whole, which the outcome
+// panel shows separately.
 export const SEVERITY_LABELS = {
-  0: "No loss",
-  1: "Settled with borrower-only loss",
-  2: "Settled with lender-impacted loss",
+  0: "Repaid in full",
+  1: "Repaid in full — deposit covered a trading loss",
+  2: "Loss beyond the deposit",
   3: "Settled in kind",
 };
 
@@ -30,6 +36,9 @@ const FIELDS = [
   // the insured window, snapshotted at origination). Q8: insurance owed to
   // the lender but held by the pool because the token refused the transfer.
   "insuredUntil", "settledInsuranceDeferred",
+  // The smallest interest charge, as a share of principal: a loan closed
+  // within hours still pays this much.
+  "minimumFeeBps",
 ];
 
 /**
@@ -123,6 +132,7 @@ export function useVaultData(vaultAddress) {
       aprBps: get("aprBps"),
       fee: get("accruedFee"),
       fullTermFee: get("fullTermFee"),
+      minimumFeeBps: get("minimumFeeBps") != null ? Number(get("minimumFeeBps")) : undefined,
       term: get("term"),
 
       // --- Risk mandate and insurance ---

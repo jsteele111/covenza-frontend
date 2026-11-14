@@ -10,6 +10,7 @@ import { useVaultData } from "../hooks/useVaultData.js";
 import { useVaultAction } from "../hooks/useVaultAction.js";
 import { useHeldAssets } from "../hooks/useHeldAssets.js";
 import { useExposureBudget } from "../hooks/useExposureBudget.js";
+import { BorrowerLoanSummary } from "./LoanPanels.jsx";
 import { useEligibility } from "../hooks/useEligibility.js";
 import { useAttesters } from "../hooks/useAttesters.js";
 import { useChainNow } from "../hooks/useChainNow.js";
@@ -457,6 +458,8 @@ export function BorrowerTab() {
         </div>
       )}
 
+      <BorrowerLoanSummary vault={vault} budget={budget} />
+
       <VaultStatement vault={vault} />
 
 
@@ -520,9 +523,9 @@ export function BorrowerTab() {
             />
             {hasTierBlocked && (
               <p style={{ fontSize: 12, color: "var(--slate)", margin: "6px 0 0", lineHeight: 1.5 }}>
-                Struck-through assets have sat above this vault's {vault.maxTierLabel} ceiling at some
-                point since the loan began; the lender agreed that ceiling at origination. No amount or
-                price makes them available.
+                Crossed-out assets are riskier than this loan allows: the lender limited it to{" "}
+                {vault.maxTierLabel} assets when it began, and an asset counts at the riskiest tier it
+                has held since then.
               </p>
             )}
             {hasPoolBlocked && (
@@ -580,9 +583,9 @@ export function BorrowerTab() {
           </Row2>
 
           <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 12px", lineHeight: 1.5 }}>
-            Minimum output is your own slippage protection, enforced on-chain. The TWAP above is
-            the reference price; the vault refuses anything more than a short distance below it,
-            so setting your minimum under that figure does not buy you a looser trade.
+            The least you will accept for this trade. The vault also refuses any price more than a
+            little below the recent average market price, so a lower minimum does not loosen that
+            protection.
           </p>
 
           <ActionButton
@@ -729,8 +732,8 @@ function SwapBackRow({ vaultAddress, held, loanSymbol, loanDecimals, onDone }) {
         </Field>
       </Row2>
       <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 10px", lineHeight: 1.5 }}>
-        The vault never sells below the TWAP less its tolerance, whatever minimum is entered here;
-        a higher minimum only tightens it.
+        The vault never sells for much less than the recent average market price, whatever minimum
+        you enter here; a higher minimum only makes it stricter.
       </p>
       <ActionButton
         label={`Swap back to ${loanSymbol}`}

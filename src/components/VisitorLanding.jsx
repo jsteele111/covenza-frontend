@@ -1,5 +1,12 @@
 import { Link } from "react-router-dom";
-import { IconLock, IconCoins, IconShieldCheck, IconUmbrella, IconArrowRight } from "@tabler/icons-react";
+import { useChainId, useReadContract, useReadContracts } from "wagmi";
+import { IconLock, IconCoins, IconShieldCheck, IconUmbrella, IconArrowRight, IconBrandGithub, IconChartLine, IconFileCheck } from "@tabler/icons-react";
+import { ASSET_REGISTRY_ABI, INSURANCE_POOL_ABI } from "../config/abis.js";
+import { getContractsForChain, isPlaceholder } from "../config/contracts.js";
+import { useTierLimits, formatDuration } from "../hooks/useTierLimits.js";
+import { AuditBadge } from "./Trust.jsx";
+
+const GITHUB_BACKEND = "https://github.com/jsteele111/covenza-backend";
 
 /**
  * Shown at "/" whenever the connected wallet has no ESTABLISHED role yet —
@@ -30,6 +37,8 @@ export function VisitorLanding() {
   return (
     <div>
       <section className="hero">
+       <div className="hero-grid">
+       <div>
         <span className="eyebrow">Fixed-term lending · Robinhood Chain</span>
         <h1>
           Borrow against a deposit <em>worth less</em> than the loan
@@ -56,6 +65,10 @@ export function VisitorLanding() {
             View the dashboard
           </Link>
         </div>
+        <div style={{ marginTop: 22 }}><AuditBadge /></div>
+       </div>
+       <HeroExample />
+       </div>
       </section>
 
       <div className="feature-grid">
@@ -102,6 +115,26 @@ export function VisitorLanding() {
         </div>
       </div>
 
+      <h2 className="section-title">Built to be checked</h2>
+      <div className="feature-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+        <Feature icon={IconFileCheck} title="Independently audited">
+          Covenza's contracts were audited by Zealynx. Every finding has a fix, now under their
+          verification; the final report is pending.
+        </Feature>
+        <Feature icon={IconBrandGithub} title="Open and tested">
+          The contracts and their tests are public — over four hundred automated tests, plus fuzzing
+          that drives the whole protocol through random sequences of loans and market moves.
+        </Feature>
+        <Feature icon={IconChartLine} title="Insurance that is modelled">
+          Premiums and deposits are checked against a 200,000-path simulation of the insurance pool,
+          including fat-tailed markets and network outages. It must be rerun before any risk setting
+          changes.
+        </Feature>
+      </div>
+      <p className="note" style={{ fontSize: 13, margin: "-30px 0 44px" }}>
+        <a href={GITHUB_BACKEND} target="_blank" rel="noopener noreferrer">Contracts, tests and the insurance model on GitHub &rarr;</a>
+      </p>
+
       <div className="grid-2" style={{ marginBottom: 16 }}>
         <RoleCard
           to="/lender"
@@ -118,6 +151,57 @@ export function VisitorLanding() {
       </div>
 
       <RiskNotice />
+    </div>
+  );
+}
+
+/**
+ * A worked example beside the headline, so a first-time visitor sees what a
+ * loan looks like in numbers. Read live from the contracts: the deposit floor
+ * for a 7-day Blue chip loan, how much of it can be invested, the premium for
+ * the term plus the insured window, and the insurance cap. Hidden until the
+ * figures load (or where the protocol is not deployed), rather than showing
+ * numbers that might not match the contracts.
+ */
+const EX_PRINCIPAL = 100000;
+const EX_DAYS = 7;
+
+function HeroExample() {
+  const chainId = useChainId();
+  const contracts = getContractsForChain(chainId);
+  const live = contracts && !isPlaceholder(contracts.assetRegistry) && !isPlaceholder(contracts.insurancePool);
+  const { tiers, insuredWindowSeconds } = useTierLimits();
+  const { data: floorBps } = useReadContract({
+    address: contracts?.assetRegistry, abi: ASSET_REGISTRY_ABI,
+    functionName: "minimumDepositBpsForTier", args: [0, BigInt(EX_DAYS * 86400)],
+    query: { enabled: Boolean(live) },
+  });
+  const { data: pool } = useReadContracts({
+    contracts: [{ address: contracts?.insurancePool, abi: INSURANCE_POOL_ABI, functionName: "drawCapBps" }],
+    query: { enabled: Boolean(live) },
+  });
+  const blue = tiers[0];
+  const drawCap = pool?.[0]?.result;
+  if (!live || !blue || floorBps === undefined || insuredWindowSeconds === undefined || drawCap === undefined) return null;
+
+  const n = (x) => Math.round(x).toLocaleString("en-US");
+  const deposit = (EX_PRINCIPAL * Number(floorBps)) / 10000;
+  const invest = (EX_PRINCIPAL * blue.capBps) / 10000;
+  const premium = (EX_PRINCIPAL * blue.premiumBps * (EX_DAYS * 86400 + insuredWindowSeconds)) / (10000 * 365 * 86400);
+
+  return (
+    <div className="example-card" aria-label="Example loan">
+      <p className="kicker">Example · live settings</p>
+      <h3>Borrow {n(EX_PRINCIPAL)} USDG for {EX_DAYS} days</h3>
+      <div className="kv"><span>Deposit (at least)</span><span>{n(deposit)} USDG · {(Number(floorBps) / 100).toFixed(1)}%</span></div>
+      <div className="kv"><span>Can be invested in Blue chip assets</span><span>up to {n(invest)} USDG</span></div>
+      <div className="kv"><span>Insurance premium</span><span>{n(premium)} USDG</span></div>
+      <div className="kv"><span>Insurance for the lender, after the deposit</span><span>up to {Number(drawCap) / 100}% of the loan</span></div>
+      <p className="note" style={{ fontSize: 12, margin: "12px 0 0", lineHeight: 1.55 }}>
+        The premium covers the {EX_DAYS} days plus {formatDuration(insuredWindowSeconds)} after the deadline.
+        Insurance is also limited by the pool's reserve. Interest is set by the lender's published
+        terms. Figures read from the contracts now.
+      </p>
     </div>
   );
 }

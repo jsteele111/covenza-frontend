@@ -55,13 +55,19 @@ export function VaultStatement({ vault }) {
         {vault.insurancePremium > 0n && (
           <Row label="Insurance premium" value={amount(vault.insurancePremium)} />
         )}
-        <Row label="Risk ceiling" value={vault.maxTierLabel} />
+        <Row label="Riskiest assets allowed" value={vault.maxTierLabel} />
         <Row label="Interest rate" value={vault.aprBps != null ? `${Number(vault.aprBps) / 100}% APR` : "—"} />
 
         {!vault.isSettled && (
           <>
-            <Row label="Interest accrued" value={amount(vault.fee)} />
+            <Row label="Interest so far" value={amount(vault.fee)} />
             <Row label="Interest at full term" value={amount(vault.fullTermFee)} />
+            {vault.minimumFeeBps > 0 && (
+              <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 0", lineHeight: 1.5 }}>
+                Interest builds up day by day, with a minimum charge of {vault.minimumFeeBps / 100}% of the
+                amount borrowed — so a loan closed early still pays at least that.
+              </p>
+            )}
             <Row label="Lender receives if settled now" value={amount(lenderNow)} />
             <Row label="Lender receives if held to deadline" value={amount(lenderAtTerm)} />
           </>
@@ -93,9 +99,9 @@ export function VaultStatement({ vault }) {
         <div style={panelStyle}>
           <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0, lineHeight: 1.5 }}>
             Holding {vault.heldAssetCount} foreign asset{vault.heldAssetCount > 1 ? "s" : ""} from directional
-            swaps. Settlement sells {vault.heldAssetCount > 1 ? "them" : "it"} back to {vault.symbol} at no worse
-            than the TWAP less the tolerance; if a held asset cannot be sold at all, the loan can be settled in
-            kind 7 days after grace ends.
+            swaps. When the loan settles, {vault.heldAssetCount > 1 ? "they are" : "it is"} sold back to{" "}
+            {vault.symbol} at close to the recent average market price. If an asset cannot be sold at all, the
+            loan can instead be settled by handing it over, 7 days after the grace period ends.
           </p>
         </div>
       )}
@@ -112,7 +118,7 @@ function Outcome({ vault, amount }) {
         Outcome — <span style={{ color: severityColor(vault.lossSeverity) }}>{vault.lossSeverityLabel}</span>
       </p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <Row small label={inKind ? "Cash in the vault" : "Returned to the vault"} value={amount(vault.settledTotalReturned)} />
+        <Row small label={inKind ? "Cash in the vault" : "Vault value at settlement"} value={amount(vault.settledTotalReturned)} />
         {vault.settledInsuranceDraw > 0n && <Row small label="Insurance draw" value={amount(vault.settledInsuranceDraw)} />}
         {vault.settledInsuranceDeferred > 0n && (
           <Row small label="Insurance held for the lender" value={amount(vault.settledInsuranceDeferred)} />
