@@ -10,8 +10,9 @@ import { IconLayoutGrid } from "@tabler/icons-react";
  * site: once the Purchase Plan demo arrives, a site-wide "Lend" would be
  * ambiguous. So the main header carries only site-wide links, and each
  * product's pages carry this bar underneath it, naming the product and its
- * pages in the order a loan happens: a lender offers, a borrower takes it,
- * the dashboard shows the result. History follows once a wallet is connected.
+ * pages: the dashboard first (the overview, no wallet needed), then the order
+ * a loan happens, a lender offers and a borrower takes it. History follows
+ * once a wallet is connected.
  *
  * The wallet button sits here too, at the right of the bar: each product
  * runs on its own test network, so the wallet is connected for a product,
@@ -26,9 +27,9 @@ const PRODUCT_PAGES = {
     network: "Robinhood Chain testnet",
     paths: ["/lender", "/borrower", "/dashboard", "/history"],
     links: [
+      { to: "/dashboard", label: "Dashboard" },
       { to: "/lender", label: "Lend" },
       { to: "/borrower", label: "Borrow" },
-      { to: "/dashboard", label: "Dashboard" },
     ],
   },
 };

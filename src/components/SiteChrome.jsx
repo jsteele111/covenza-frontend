@@ -17,12 +17,12 @@ const TESTNET_DISMISS_KEY = "covenza.testnetBar.dismissed";
  * open to anyone who types it, because everything it reads is public.
  */
 function navItems(roles, connected) {
-  // December 2026: in the order a loan happens. A lender offers it, a
-  // borrower takes it, and the dashboard shows the result.
+  // December 2026: the dashboard first (the overview), then the order a loan
+  // happens: a lender offers it, a borrower takes it.
   const items = [
+    { to: "/dashboard", label: "Dashboard" },
     { to: "/lender", label: "Lend" },
     { to: "/borrower", label: "Borrow" },
-    { to: "/dashboard", label: "Dashboard" },
   ];
   // History is per wallet, so it is offered once a wallet is connected.
   if (connected) items.push({ to: "/history", label: "History" });
