@@ -26,6 +26,10 @@ const DAY = 86400;
  * refused at settlement, claimable later. Those rows are marked and expand
  * straight into the claim, and the Lend and Borrow pages carry a banner
  * pointing here, so moving closed loans off those pages hides nothing.
+ *
+ * December 2026: centred heading like the other demo pages, each loan a card
+ * with a coloured edge for its outcome, and plain words (lending offer, close,
+ * % a year).
  */
 export function HistoryPage() {
   const { address } = useAccount();
@@ -44,19 +48,21 @@ export function HistoryPage() {
   const waiting = closed.filter((l) => l.owed.length > 0).length;
 
   return (
-    <div>
-      <div style={{ marginBottom: 22 }}>
-        <h1 className="serif" style={{ fontSize: 30, fontWeight: 500, margin: "0 0 6px" }}>Loan history</h1>
-        <p className="note" style={{ fontSize: 13.5, margin: 0 }}>
-          Every closed loan this wallet lent or borrowed, newest first. Live loans are on the{" "}
+    <div className="ld">
+      <header className="ld-head">
+        <p className="ld-kicker">Trading Vault · History</p>
+        <h1 className="ld-title">Loan history</h1>
+        <p className="ld-sub">
+          Every closed loan this wallet lent or borrowed, newest first. Open loans are on the{" "}
           <Link to="/lender">Lend</Link> and <Link to="/borrower">Borrow</Link> pages.
         </p>
-      </div>
+      </header>
 
-      <div style={{ marginBottom: 16 }}><HeldInsuranceClaim /></div>
+      <HeldInsuranceClaim />
 
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <div className="seg" role="tablist" aria-label="Filter loans">
+      <section className="ld-section" aria-label="Closed loans">
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+        <div className="ld-seg" role="tablist" aria-label="Show">
           {[
             ["all", `All (${closed.length})`],
             ["lending", `Lent (${lentCount})`],
@@ -67,7 +73,7 @@ export function HistoryPage() {
               type="button"
               role="tab"
               aria-selected={filter === key}
-              className={filter === key ? "active" : ""}
+              className={`ld-seg-btn${filter === key ? " active" : ""}`}
               onClick={() => setFilter(key)}
             >
               {label}
@@ -75,25 +81,25 @@ export function HistoryPage() {
           ))}
         </div>
         {waiting > 0 && (
-          <span className="pill" style={{ color: "var(--brass)", borderColor: "rgba(184,146,90,0.45)" }}>
-            {waiting} with a payout waiting to be claimed
+          <span className="ld-chip act">
+            {waiting} with a payout waiting for you to claim
           </span>
         )}
       </div>
 
-      {isLoading && <p className="note">Loading…</p>}
+      {isLoading && <p className="note" style={{ margin: 0 }}>Loading…</p>}
 
       {!isLoading && shown.length === 0 && (
         <div className="card" style={{ textAlign: "center", padding: "28px 22px" }}>
           <p className="note" style={{ margin: 0, fontSize: 13.5 }}>
             {closed.length === 0
-              ? "No closed loans yet. When a loan settles or is cancelled, it moves here."
+              ? "No closed loans yet. When a loan closes or is cancelled, it moves here."
               : "No closed loans in this view."}
           </p>
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {shown.map((loan) => (
           <HistoryRow
             key={loan.address}
@@ -105,47 +111,50 @@ export function HistoryPage() {
         ))}
       </div>
 
+      </section>
+
       {pastMandates.length > 0 && filter !== "borrowing" && (
-        <div style={{ marginTop: 32 }}>
-          <h2 className="section-title" style={{ fontSize: 22, marginBottom: 8 }}>Past mandates</h2>
-          <p className="note" style={{ margin: "0 0 12px" }}>
-            Terms you published that can no longer be filled — expired, cancelled, or withdrawn with
-            “cancel all”.
-          </p>
+        <section className="ld-section" aria-labelledby="hs-offers-title">
+          <div>
+            <h2 id="hs-offers-title" className="ld-section-title">Past lending offers</h2>
+            <p className="note" style={{ margin: "6px 0 0", fontSize: 14 }}>
+              Offers you posted that can no longer be taken: closed, cancelled, or withdrawn with Cancel all.
+            </p>
+          </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {pastMandates.map((m) => (
-              <div key={m.id} className="card" style={{ padding: "14px 18px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 13.5, color: "var(--parch)" }}>
-                    Mandate #{m.id} · {formatTokenAmount(m.minPrincipal, m.decimals)}–{formatTokenAmount(m.maxPrincipal, m.decimals)}{" "}
-                    {m.symbol} · {m.minTermSeconds / DAY}–{m.maxTermSeconds / DAY}d · {m.maxTierLabel}
-                  </span>
-                  <span className="note" style={{ margin: 0 }}>
-                    lent {formatTokenAmount(m.filled, m.decimals)} of {formatTokenAmount(m.totalCapacity, m.decimals)} {m.symbol}
-                  </span>
-                </div>
+              <div key={m.id} className="ld-live-card">
+                <p className="ld-live-main" style={{ margin: 0 }}>
+                  Offer #{m.id} · {formatTokenAmount(m.minPrincipal, m.decimals)}–{formatTokenAmount(m.maxPrincipal, m.decimals)}{" "}
+                  {m.symbol} · {m.minTermSeconds / DAY}–{m.maxTermSeconds / DAY} days · {m.maxTierLabel}
+                </p>
+                <span className="ld-live-sub">
+                  {formatTokenAmount(m.filled, m.decimals)} of {formatTokenAmount(m.totalCapacity, m.decimals)} {m.symbol} lent
+                </span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
     </div>
   );
 }
 
 const OUTCOME_COLOURS = { 0: "var(--sage)", 1: "var(--slate)", 2: "var(--brick)", 3: "var(--slate)" };
+const OUTCOME_EDGE = { 0: "ok", 1: "partial", 2: "loss", 3: "partial" };
 
 function HistoryRow({ loan, open, onToggle, onDone }) {
   const amount = (v) => (v != null ? `${formatTokenAmount(v, loan.decimals)} ${loan.symbol}` : "—");
   const verb = loan.role === "borrower" ? "Borrowed" : "Lent";
   const received = loan.role === "borrower" ? loan.settledBorrowerPayout : loan.settledLenderPayout;
-  const outcome = loan.cancelled ? "Cancelled — deposit never paid" : loan.severityLabel?.replace(/^Settled with /, "");
+  const outcome = loan.cancelled ? "Cancelled: the deposit was never paid" : loan.severityLabel?.replace(/^Settled with /, "");
+  const edge = loan.cancelled ? "cancelled" : OUTCOME_EDGE[loan.severity] || "ok";
   const colour = loan.cancelled ? "var(--parch-dim)" : OUTCOME_COLOURS[loan.severity];
   const days = loan.termSeconds ? loan.termSeconds / DAY : null;
   const date = loan.originatedAt ? new Date(loan.originatedAt * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
 
   return (
-    <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+    <div className={`card hs-card hs-${edge}`} style={{ padding: 0, overflow: "hidden" }}>
       <button type="button" className="history-row" onClick={onToggle} aria-expanded={open}>
         <span className="history-main">
           <span className="history-title">
@@ -155,7 +164,7 @@ function HistoryRow({ loan, open, onToggle, onDone }) {
           <span className="note" style={{ margin: 0 }}>
             {date}
             {days !== null && ` · ${days >= 1 ? `${Math.round(days * 10) / 10} day${days === 1 ? "" : "s"}` : `${loan.termSeconds}s`}`}
-            {loan.aprBps !== undefined && ` · ${loan.aprBps / 100}% APR`}
+            {loan.aprBps !== undefined && ` · ${loan.aprBps / 100}% a year`}
           </span>
         </span>
         <span className="history-outcome" style={{ color: colour }}>

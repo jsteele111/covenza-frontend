@@ -15,6 +15,8 @@ import { formatTokenAmount } from "../utils/format.js";
  *
  * The amount is kept per asset, not per loan, so this reads every listed
  * asset. Renders nothing unless something is held.
+ *
+ * December 2026: on screen the insurance pool is the "protection reserve".
  */
 export function HeldInsuranceClaim() {
   const { address } = useAccount();
@@ -53,12 +55,12 @@ export function HeldInsuranceClaim() {
   return (
     <div style={{ background: "var(--panel)", border: "1px solid var(--brass)", borderRadius: "var(--radius)", padding: "16px 18px" }}>
       <p style={{ fontSize: 13, color: "var(--parch)", margin: "0 0 6px", fontWeight: 600 }}>
-        Insurance held for you
+        A protection reserve payment is waiting for you
       </p>
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 12px", lineHeight: 1.5 }}>
-        A loan you lent on settled at a loss, and the insurance pool owes you a top-up of your principal.
-        The token would not allow the transfer at the time, so the pool is holding it for you. Nobody
-        else can claim it.
+      <p style={{ fontSize: 13, color: "var(--parch-dim)", margin: "0 0 12px", lineHeight: 1.6 }}>
+        A loan you lent on closed at a loss, and the protection reserve owes you a top-up of your
+        principal. The token wouldn't allow the transfer at the time, so the reserve is holding it for
+        you. Nobody else can claim it.
       </p>
       {rows.map((r) => (
         <div key={r.asset} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 8 }}>

@@ -17,9 +17,9 @@ export const TIER_LABELS = { 0: "Blue chip", 1: "Standard", 2: "Speculative" };
 // panel shows separately.
 export const SEVERITY_LABELS = {
   0: "Repaid in full",
-  1: "Repaid in full — deposit covered a trading loss",
+  1: "Repaid in full: the deposit covered a trading loss",
   2: "Loss beyond the deposit",
-  3: "Settled in kind",
+  3: "Closed by handing over assets",
 };
 
 // The fields read for every vault. Kept as a list so the destructuring below

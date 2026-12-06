@@ -149,3 +149,10 @@
   .ld-live-card { flex-direction: column; align-items: flex-start; }
   .ld-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Loan history (HistoryPage.jsx): each closed loan a card with a coloured
+   edge for its outcome. */
+.hs-card { border-left: 4px solid var(--sage); }
+.hs-card.hs-partial { border-left-color: var(--slate); }
+.hs-card.hs-loss { border-left-color: var(--brick); }
+.hs-card.hs-cancelled { border-left-color: var(--parch-dim); }
