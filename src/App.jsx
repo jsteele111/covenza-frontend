@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate 
 import { useAccount } from "wagmi";
 import { useWalletRole } from "./hooks/useWalletRole.js";
 import { VisitorLanding } from "./components/VisitorLanding.jsx";
+import { PartnerHome } from "./components/PartnerHome.jsx";
 import { TestnetBar, SiteHeader, SiteFooter } from "./components/SiteChrome.jsx";
 import { RouteErrorBoundary } from "./components/RouteErrorBoundary.jsx";
 import { PublicDashboard } from "./components/PublicDashboard.jsx";
@@ -18,10 +19,34 @@ import { HistoryPage } from "./components/HistoryPage.jsx";
 
 const ROLE_PRIORITY = ["operator", "lender", "borrower"];
 
+/**
+ * Start every new page at the top (December 2026).
+ *
+ * The browser keeps the scroll position across client-side page changes, so
+ * "Open the testnet demo" from the foot of the partner home landed at the
+ * foot of /app. A link to a place on a page (#products) is left alone.
+ */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) return;
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  return null;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <Shell />
+      <ScrollToTop />
+      {/* December 2026: covenza.xyz/ is the partner home, a page for banks,
+          brokers and fintechs with its own header and footer. The lending app
+          is the testnet demo: its landing moved from / to /app, and every
+          other app page keeps its address. */}
+      <Routes>
+        <Route path="/" element={<PartnerHome />} />
+        <Route path="*" element={<Shell />} />
+      </Routes>
     </BrowserRouter>
   );
 }
@@ -32,7 +57,7 @@ function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Auto-redirect ONLY away from "/" and ONLY once a real role is
+  // Auto-redirect ONLY away from the demo landing ("/app") and ONLY once a real role is
   // detected on-chain — never on any other path, and never guessed
   // ahead of the actual read completing. Priority order: operator over
   // lender over borrower, since it's the rarer, more privileged role;
@@ -43,7 +68,7 @@ function Shell() {
   // the lender form and hide the borrower onboarding path entirely.
   useEffect(() => {
     if (isLoading || !hasEstablishedRole) return;
-    if (location.pathname !== "/") return;
+    if (location.pathname !== "/app") return;
     const primary = ROLE_PRIORITY.find((r) => roles.includes(r));
     if (primary) navigate(`/${primary}`, { replace: true });
   }, [isLoading, hasEstablishedRole, roles, location.pathname, navigate]);
@@ -51,7 +76,7 @@ function Shell() {
   // The role views and the dashboard carry wide tables and two-column
   // layouts; the connect prompts read better at a narrower measure.
   const isWide =
-    hasAnyRole || location.pathname === "/dashboard" || location.pathname === "/" ||
+    hasAnyRole || location.pathname === "/dashboard" || location.pathname === "/app" ||
     location.pathname === "/operator" || location.pathname === "/history";
 
   return (
@@ -65,7 +90,7 @@ function Shell() {
           <DeploymentHealthBanner />
 
           <Routes>
-            <Route path="/" element={<VisitorLanding />} />
+            <Route path="/app" element={<VisitorLanding />} />
             <Route
               path="/dashboard"
               element={<RouteErrorBoundary><PublicDashboard /></RouteErrorBoundary>}
@@ -130,6 +155,7 @@ function Shell() {
               path="/operator"
               element={<RouteErrorBoundary><OperatorTab /></RouteErrorBoundary>}
             />
+            {/* Unknown addresses go to the partner home. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

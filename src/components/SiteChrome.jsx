@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { IconMenu2, IconX, IconBrandGithub, IconArrowUpRight } from "@tabler/icons-react";
+import { IconMenu2, IconX, IconBrandGithub, IconArrowUpRight, IconArrowLeft } from "@tabler/icons-react";
 
 const GITHUB_URL = "https://github.com/jsteele111/covenza-backend";
 const TESTNET_DISMISS_KEY = "covenza.testnetBar.dismissed";
@@ -58,8 +58,11 @@ export function TestnetBar() {
     <div className="testnet-bar" role="note">
       <div className="page">
         <p>
-          <strong>Testnet.</strong> Runs on Robinhood Chain testnet with test tokens of no value.
-          Audited by Zealynx — fixes under verification, final report pending.
+          <strong>Testnet demo.</strong> Runs on Robinhood Chain testnet with test tokens of no value.
+          Audited by Zealynx — fixes under verification, final report pending.{" "}
+          <Link to="/" style={{ color: "var(--brass-hi)", whiteSpace: "nowrap" }}>
+            Back to Covenza home
+          </Link>
         </p>
         <button type="button" className="icon-btn" onClick={dismiss} aria-label="Dismiss testnet notice">
           <IconX size={16} aria-hidden="true" />
@@ -86,12 +89,20 @@ export function SiteHeader({ roles, connected }) {
     <>
       <header className="site-header">
         <div className="page">
-          <Link to="/" className="brand" aria-label="Covenza home">
+          <Link to="/app" className="brand" aria-label="Covenza testnet demo home">
             <span className="brand-mark" aria-hidden="true">&#9670;</span>
             <span className="brand-name">Covenza</span>
           </Link>
 
           <nav className="desktop-nav" aria-label="Main">
+            {/* December 2026: the way back from the demo to the partner home. */}
+            <Link
+              to="/"
+              className="nav-link"
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--brass-hi)" }}
+            >
+              <IconArrowLeft size={15} aria-hidden="true" /> Covenza home
+            </Link>
             {items.map((item) => (
               <NavLink
                 key={item.to}
@@ -198,8 +209,8 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
 
         <nav className="drawer-nav" aria-label="Main">
           <div className="drawer-section-label">Navigate</div>
-          <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            Home
+          <NavLink to="/app" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+            Demo home
           </NavLink>
           {items.map((item) => (
             <NavLink
@@ -213,6 +224,7 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
         </nav>
 
         <div className="drawer-foot">
+          <Link to="/" className="nav-link">Covenza for partners</Link>
           <p className="note" style={{ margin: 0 }}>
             Robinhood Chain testnet. Test tokens only — nothing here involves real money. Audited by
             Zealynx — fixes under verification, final report pending.
@@ -237,7 +249,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="page">
         <div>
-          <Link to="/" className="brand" style={{ marginBottom: 8 }}>
+          <Link to="/app" className="brand" style={{ marginBottom: 8 }}>
             <span className="brand-mark" aria-hidden="true">&#9670;</span>
             <span className="brand-name" style={{ fontSize: 17 }}>Covenza</span>
           </Link>
@@ -247,6 +259,7 @@ export function SiteFooter() {
           </p>
         </div>
         <nav className="footer-links" aria-label="Footer">
+          <Link to="/">Covenza for partners</Link>
           <Link to="/dashboard">Dashboard</Link>
           <Link to="/lender">Lend</Link>
           <Link to="/borrower">Borrow</Link>
