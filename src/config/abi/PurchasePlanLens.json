@@ -1,0 +1,415 @@
+[
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "vault",
+        "type": "address"
+      },
+      {
+        "internalType": "address",
+        "name": "who",
+        "type": "address"
+      }
+    ],
+    "name": "claimable",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "inLoanCurrency",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "inAsset",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "heldUntilReverified",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "factory",
+        "type": "address"
+      },
+      {
+        "internalType": "uint256",
+        "name": "start",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
+      }
+    ],
+    "name": "offers",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "uint256",
+            "name": "id",
+            "type": "uint256"
+          },
+          {
+            "components": [
+              {
+                "internalType": "address",
+                "name": "lender",
+                "type": "address"
+              },
+              {
+                "internalType": "address",
+                "name": "asset",
+                "type": "address"
+              },
+              {
+                "internalType": "uint256",
+                "name": "aprBps",
+                "type": "uint256"
+              },
+              {
+                "internalType": "uint256",
+                "name": "minLoan",
+                "type": "uint256"
+              },
+              {
+                "internalType": "uint256",
+                "name": "maxLoan",
+                "type": "uint256"
+              },
+              {
+                "internalType": "uint256",
+                "name": "total",
+                "type": "uint256"
+              },
+              {
+                "internalType": "uint256",
+                "name": "used",
+                "type": "uint256"
+              },
+              {
+                "internalType": "uint256",
+                "name": "expiry",
+                "type": "uint256"
+              },
+              {
+                "internalType": "uint256",
+                "name": "nonce",
+                "type": "uint256"
+              },
+              {
+                "internalType": "bool",
+                "name": "relend",
+                "type": "bool"
+              },
+              {
+                "internalType": "bool",
+                "name": "cancelled",
+                "type": "bool"
+              }
+            ],
+            "internalType": "struct PurchasePlanFactory.Offer",
+            "name": "offer",
+            "type": "tuple"
+          },
+          {
+            "internalType": "bool",
+            "name": "live",
+            "type": "bool"
+          },
+          {
+            "internalType": "uint256",
+            "name": "room",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bool",
+            "name": "rateAllowed",
+            "type": "bool"
+          }
+        ],
+        "internalType": "struct PurchasePlanLens.OfferView[]",
+        "name": "out",
+        "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "vault",
+        "type": "address"
+      }
+    ],
+    "name": "plan",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "enum PurchasePlanVault.State",
+            "name": "state",
+            "type": "uint8"
+          },
+          {
+            "internalType": "address",
+            "name": "buyer",
+            "type": "address"
+          },
+          {
+            "internalType": "address",
+            "name": "lender",
+            "type": "address"
+          },
+          {
+            "internalType": "address",
+            "name": "asset",
+            "type": "address"
+          },
+          {
+            "internalType": "address",
+            "name": "loanAsset",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256",
+            "name": "purchasePrice",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "loan",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "balance",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "aprBps",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "startedAt",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint8",
+            "name": "instalmentsPaid",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "instalmentCount",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "nextNumber",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint256",
+            "name": "nextDue",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "nextGraceEnd",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "nextTotal",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "nextLateFee",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "payOffTotal",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bool",
+            "name": "inDefault",
+            "type": "bool"
+          },
+          {
+            "internalType": "uint256",
+            "name": "assetHeld",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bool",
+            "name": "priced",
+            "type": "bool"
+          },
+          {
+            "internalType": "uint256",
+            "name": "holdingValue",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "saleFloor",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "bountyNow",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "inKindOpensAt",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "interestPaid",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "lateFeesPaid",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "heldForIdentity",
+            "type": "uint256"
+          }
+        ],
+        "internalType": "struct PurchasePlanLens.PlanView",
+        "name": "v",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "factory",
+        "type": "address"
+      },
+      {
+        "internalType": "uint256",
+        "name": "offerId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "purchasePrice",
+        "type": "uint256"
+      }
+    ],
+    "name": "quoteStart",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "uint256",
+            "name": "downPayment",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "protectionFee",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "loan",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "buyerPays",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bool",
+            "name": "listed",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "withinLargestPlan",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "withinAssetCap",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "reserveCovers",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "offerFits",
+            "type": "bool"
+          }
+        ],
+        "internalType": "struct PurchasePlanLens.StartQuote",
+        "name": "q",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "factory",
+        "type": "address"
+      }
+    ],
+    "name": "reserveStatus",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "balance",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "required",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "headroom",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  }
+]

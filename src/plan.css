@@ -1,0 +1,56 @@
+/*
+ * Purchase Plan pages, December 2026. See components/plan/.
+ * The Overview reuses the dashboard's classes (dashboard.css, .db-*); these
+ * are the pieces only the Purchase Plan needs, scoped under .pp.
+ */
+
+/* "In build · not audited": brass, where the Trading Vault's audit badge is sage */
+.pp-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12.5px; color: var(--brass-hi);
+  border: 1px solid rgba(201, 164, 107, 0.45); border-radius: 999px;
+  padding: 5px 12px; background: var(--brass-glow);
+}
+
+/* The worked example */
+.pp-example { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; }
+.pp-example-today, .pp-example-plan {
+  border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 22px 24px;
+}
+.pp-example-today { border-top: 3px solid var(--brass); }
+.pp-example-plan { border-top: 3px solid var(--sage); }
+.pp-ex-label { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brass-hi); margin: 0 0 8px; }
+.pp-ex-big { font-family: var(--font-serif); font-size: 32px; font-weight: 500; color: var(--parch); margin: 0 0 14px; line-height: 1.1; }
+.pp-example .db-facts dt { display: flex; align-items: center; gap: 4px; }
+.pp-ex-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13.5px; line-height: 1.6; color: var(--parch-dim); margin: 14px 0 0; }
+
+.pp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pp-table th { text-align: left; font-size: 12.5px; font-weight: 500; color: var(--parch-dim); padding: 8px 10px 10px 0; border-bottom: 1px solid var(--hairline); }
+.pp-table td { padding: 11px 10px 11px 0; border-bottom: 1px solid var(--hairline); color: var(--parch-dim); }
+.pp-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pp-table th.num { padding-right: 0; }
+.pp-table td.num:last-child { padding-right: 0; }
+.pp-table .strong { color: var(--parch); font-weight: 600; }
+
+/* The asset on offer */
+.pp-asset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+/* Next steps line */
+.pp-next { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel-2); padding: 18px 24px; }
+.pp-next-text { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--parch-dim); }
+.pp-next-text strong { color: var(--parch); }
+.pp-next-text a { color: var(--brass-hi); }
+
+/* Technical settings */
+.pp-tech-sub { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--parch); margin: 22px 0 12px; }
+.pp-addr { color: var(--brass-hi); text-decoration: none; font-size: 13.5px; }
+.pp-addr:hover { text-decoration: underline; }
+
+@media (max-width: 860px) {
+  .pp-example, .pp-asset-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .pp-table th:nth-child(3), .pp-table td:nth-child(3),
+  .pp-table th:nth-child(4), .pp-table td:nth-child(4) { display: none; }
+}

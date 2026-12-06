@@ -46,7 +46,7 @@ const PRODUCTS = [
     key: "plan",
     name: "Purchase Plan",
     line: "Buy crypto with a down payment and pay the rest in instalments.",
-    status: { kind: "next", text: "Demo coming next" },
+    status: { kind: "next", text: "Overview live · demo in build" },
     art: <ArtPlan />,
   },
   {
@@ -224,18 +224,27 @@ function PlanPanel() {
         <span className="note" style={{ fontSize: 12.5, color: "var(--brass-hi)" }}>In build · not audited</span>
       </div>
       <div className="dh-panel-grid">
+        <div className="dh-roles">
+          <RoleLink
+            to="/plan"
+            icon={IconChartLine}
+            title="See how it works"
+            body="A worked example with live figures, what happens if a payment is missed, and who absorbs a loss."
+            meta="No wallet"
+          />
+          <div className="dh-aside">
+            <strong>Where it stands.</strong> The Purchase Plan contracts are running on the Sepolia test
+            network. The overview is live; the pages to lend and buy are being added next.
+          </div>
+        </div>
         <ComingList
-          title="What you will be able to try"
+          title="Coming next"
           items={[
-            "Start a plan: a down payment, and the rest lent at a fixed rate",
-            "Pay each instalment, or pay the whole plan off early",
+            "Lend: post an offer and follow each plan you fund",
+            "Buy: start a plan, pay each instalment, or pay it off early",
             "See what happens if a payment is missed, and who is paid first",
           ]}
         />
-        <div className="dh-aside">
-          <strong>Where it stands.</strong> The Purchase Plan contracts are running on the Sepolia test
-          network now. The demo pages are being built and will appear here.
-        </div>
       </div>
     </>
   );

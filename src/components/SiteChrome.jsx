@@ -45,6 +45,8 @@ export function TestnetBar() {
       return false;
     }
   });
+  const { pathname } = useLocation();
+  const onPlan = pathname.startsWith("/plan");
 
   if (hidden) return null;
 
@@ -61,8 +63,19 @@ export function TestnetBar() {
     <div className="testnet-bar" role="note">
       <div className="page">
         <p>
-          <strong>Testnet demo.</strong> Runs on Robinhood Chain testnet with test tokens of no value.
-          Audited by Zealynx — fixes under verification, final report pending.{" "}
+          {/* December 2026: the audit line belongs to the Trading Vault; the
+              Purchase Plan contracts are not audited, so its pages say so. */}
+          {onPlan ? (
+            <>
+              <strong>Testnet demo.</strong> The Purchase Plan runs on Sepolia with test tokens of no
+              value. Its contracts are in build and not audited.{" "}
+            </>
+          ) : (
+            <>
+              <strong>Testnet demo.</strong> Runs on Robinhood Chain testnet with test tokens of no value.
+              Audited by Zealynx — fixes under verification, final report pending.{" "}
+            </>
+          )}
           <Link to="/" style={{ color: "var(--brass-hi)", whiteSpace: "nowrap" }}>
             Back to Covenza home
           </Link>
@@ -238,6 +251,10 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
               {item.label}
             </NavLink>
           ))}
+          <div className="drawer-section-label">Purchase Plan</div>
+          <NavLink to="/plan" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+            Overview
+          </NavLink>
           {items.some((item) => item.siteWide) && <div className="drawer-section-label">Admin</div>}
           {items.filter((item) => item.siteWide).map((item) => (
             <NavLink
@@ -253,8 +270,10 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
         <div className="drawer-foot">
           <Link to="/" className="nav-link">Covenza for partners</Link>
           <p className="note" style={{ margin: 0 }}>
-            Robinhood Chain testnet. Test tokens only — nothing here involves real money. Audited by
-            Zealynx — fixes under verification, final report pending.
+            Test networks only (Robinhood Chain testnet; Sepolia for the Purchase Plan). Test tokens
+            only — nothing here involves real money. Trading Vault: audited by
+            Zealynx — fixes under verification, final report pending. Purchase Plan: in build, not
+            audited.
           </p>
           <a
             href={GITHUB_URL}

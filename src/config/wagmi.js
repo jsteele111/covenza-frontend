@@ -1,5 +1,5 @@
 import { getDefaultConfig } from "@rainbow-me/rainbowkit";
-import { hardhat } from "wagmi/chains";
+import { hardhat, sepolia } from "wagmi/chains";
 import { http } from "wagmi";
 import { defineChain } from "viem";
 
@@ -48,6 +48,11 @@ const WALLETCONNECT_PROJECT_ID =
 // is worth setting before any demo you care about.
 const ROBINHOOD_RPC_URL = import.meta.env.VITE_ROBINHOOD_TESTNET_RPC_URL || "";
 
+// December 2026: the Purchase Plan demo runs on Sepolia (config/purchasePlan.js).
+// The public endpoint works; a private one (Alchemy, Infura) is steadier for a
+// demo that matters.
+const SEPOLIA_RPC_URL = import.meta.env.VITE_SEPOLIA_RPC_URL || "";
+
 export const wagmiConfig = getDefaultConfig({
   appName: "Covenza",
   projectId: WALLETCONNECT_PROJECT_ID,
@@ -55,9 +60,15 @@ export const wagmiConfig = getDefaultConfig({
   // deployment predates risk tiers and mandates, so this app's calls do not
   // exist there. Offering the network meant offering a chain on which every
   // read returns empty — which looks like a broken app, not an unsupported one.
-  chains: [robinhoodTestnet, hardhat],
+  //
+  // December 2026: Sepolia added for the Purchase Plan demo, and for it only.
+  // Each product names its own network (ProductBar.jsx), and a wallet on the
+  // other product's network is asked to switch before a page reads anything,
+  // so the Trading Vault pages never read Sepolia and the reverse.
+  chains: [robinhoodTestnet, sepolia, hardhat],
   transports: {
     [robinhoodTestnet.id]: ROBINHOOD_RPC_URL ? http(ROBINHOOD_RPC_URL) : http(),
+    [sepolia.id]: SEPOLIA_RPC_URL ? http(SEPOLIA_RPC_URL) : http(),
     [hardhat.id]: http("http://127.0.0.1:8545"),
   },
   ssr: false,

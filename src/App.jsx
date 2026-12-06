@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from "react-router-dom";
-import { useAccount } from "wagmi";
+import { useAccount, useChainId } from "wagmi";
 import { useWalletRole } from "./hooks/useWalletRole.js";
 import { VisitorLanding } from "./components/VisitorLanding.jsx";
 import { PartnerHome } from "./components/PartnerHome.jsx";
-import { ProductBar } from "./components/ProductBar.jsx";
+import { ProductBar, NetworkGate } from "./components/ProductBar.jsx";
+import { PlanOverview } from "./components/plan/PlanOverview.jsx";
+import { PLAN_CHAIN_ID } from "./config/purchasePlan.js";
 import { ContactButton } from "./components/ContactDialog.jsx";
 import { TestnetBar, SiteHeader, SiteFooter } from "./components/SiteChrome.jsx";
 import { RouteErrorBoundary } from "./components/RouteErrorBoundary.jsx";
@@ -79,7 +81,8 @@ function Shell() {
   // layouts; the connect prompts read better at a narrower measure.
   const isWide =
     hasAnyRole || location.pathname === "/dashboard" || location.pathname === "/app" ||
-    location.pathname === "/operator" || location.pathname === "/history";
+    location.pathname === "/operator" || location.pathname === "/history" ||
+    location.pathname.startsWith("/plan");
 
   return (
     <>
@@ -92,6 +95,9 @@ function Shell() {
         <main className={`page${isWide ? "" : " narrow"}`}>
           <DeploymentHealthBanner />
 
+          {/* December 2026: a wallet on the other product's network is asked
+              to switch before the page reads anything (ProductBar.jsx). */}
+          <NetworkGate>
           <Routes>
             <Route path="/app" element={<VisitorLanding />} />
             <Route
@@ -162,9 +168,16 @@ function Shell() {
               path="/operator"
               element={<RouteErrorBoundary><OperatorTab /></RouteErrorBoundary>}
             />
+            {/* December 2026: the Purchase Plan demo, on Sepolia. The overview
+                needs no wallet: its reads name Sepolia themselves. */}
+            <Route
+              path="/plan"
+              element={<RouteErrorBoundary><PlanOverview /></RouteErrorBoundary>}
+            />
             {/* Unknown addresses go to the partner home. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </NetworkGate>
         </main>
 
       <SiteFooter />
@@ -189,6 +202,10 @@ function Shell() {
  */
 function DeploymentHealthBanner() {
   const { status, missing } = useDeploymentHealth();
+  const chainId = useChainId();
+  // The check reads the Trading Vault's addresses, which do not exist on the
+  // Purchase Plan's network (Sepolia): there it would always say "gone".
+  if (chainId === PLAN_CHAIN_ID) return null;
   if (status !== "wiped") return null;
 
   return (
