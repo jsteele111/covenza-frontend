@@ -18,6 +18,14 @@
 .br-track.now .br-track-n { background: var(--brass); color: var(--ink); }
 .br-track.done { color: var(--sage); }
 .br-track.done .br-track-n { background: rgba(134, 173, 145, 0.18); color: var(--sage); }
+/* A step that can be jumped to from here */
+.br-track.link { padding: 0; border-color: rgba(201, 164, 107, 0.55); }
+.br-track-btn { font: inherit; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 8px; border: none; border-radius: 999px; background: none; color: var(--brass-hi); cursor: pointer; }
+.br-track-btn:hover { background: rgba(184, 146, 90, 0.14); color: var(--parch); }
+.br-track.link .br-track-n { background: var(--brass-glow); color: var(--brass-hi); }
+/* Where "Manage your loan" jumps to, clear of the sticky header */
+.br-anchor { scroll-margin-top: calc(var(--header-h) + 16px); height: 0; margin-bottom: -26px; }
+.br-another { scroll-margin-top: calc(var(--header-h) + 16px); }
 
 .br-section { display: flex; flex-direction: column; gap: 22px; }
 .br-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
@@ -77,6 +85,42 @@
 .bo-deposit-value { font-size: 15px; font-weight: 600; color: var(--parch); }
 .bo-invest { margin-top: 18px; padding: 16px 18px; border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--hairline); }
 .bo-summary { position: static; }
+
+/* Stage 2: managing a loan */
+.br-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.br-pick { font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); border-left: 4px solid var(--sage); background: var(--panel); color: var(--parch); }
+.br-pick.status-act { border-left-color: var(--brass); }
+.br-pick.status-wait { border-left-color: var(--parch-dim); }
+.br-pick:hover { border-top-color: var(--border-input); border-right-color: var(--border-input); border-bottom-color: var(--border-input); }
+.br-pick.active { background: rgba(184, 146, 90, 0.12); border-top-color: var(--brass); border-right-color: var(--brass); border-bottom-color: var(--brass); }
+.br-pick-amt { font-size: 16px; font-weight: 600; }
+.br-pick-sub { font-size: 12.5px; color: var(--parch-dim); }
+
+.br-loanbox { display: flex; flex-direction: column; gap: 22px; }
+.br-deposit { border: 1px solid rgba(184, 146, 90, 0.45); border-radius: var(--radius); background: linear-gradient(120deg, rgba(184, 146, 90, 0.10), var(--panel) 55%); padding: 22px 26px; }
+
+.br-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--hairline); }
+.br-tab { font: inherit; font-size: 15px; font-weight: 500; min-height: 46px; padding: 0 20px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--parch-dim); cursor: pointer; }
+.br-tab:hover { color: var(--parch); }
+.br-tab.active { color: var(--parch); border-bottom-color: var(--brass); font-weight: 600; }
+.br-panel { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 24px 26px; margin-top: -10px; }
+.br-invest { display: flex; flex-direction: column; gap: 14px; }
+
+.br-limit { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 8px; }
+.br-limit-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; font-weight: 600; color: var(--parch); }
+.br-limit-head > span:first-child { display: flex; align-items: center; gap: 4px; }
+.br-limit-bar { height: 6px; background: var(--hairline); border-radius: 3px; overflow: hidden; }
+.br-limit-bar > div { height: 100%; }
+
+.br-hold { border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--panel-2); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.br-hold-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.br-hold-sym { font-size: 16px; font-weight: 600; color: var(--parch); }
+
+.br-statement { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 16px 22px; }
+.br-statement > summary { cursor: pointer; font-size: 15px; font-weight: 600; color: var(--parch); min-height: 28px; display: flex; align-items: center; }
+
+.ld-seg-btn.blocked { text-decoration: line-through; color: var(--slate); cursor: not-allowed; opacity: 0.7; }
+.ld-seg-btn.blocked:hover { border-color: var(--hairline); color: var(--slate); }
 
 @media (max-width: 860px) {
   .bo-grid { grid-template-columns: minmax(0, 1fr); }

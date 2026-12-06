@@ -10,6 +10,10 @@ import { useChainNow } from "../hooks/useChainNow.js";
  * from the vault's own settled* fields rather than a single severity line, and
  * an in-kind close says so instead of reporting a cash loss that the handed-over
  * assets may have covered (audit I-3).
+ *
+ * December 2026: plain words on screen: loan statement, protection fee and
+ * protection reserve (insurance premium and pool), end date (deadline), closed
+ * (settled), % a year (APR).
  */
 export function VaultStatement({ vault }) {
   const chainNow = useChainNow();
@@ -17,7 +21,7 @@ export function VaultStatement({ vault }) {
     return (
       <div style={cardStyle}>
         <p style={{ fontSize: 13, color: "var(--parch-dim)", margin: 0 }}>
-          No vault found for this wallet yet.
+          No loan found for this wallet yet.
         </p>
       </div>
     );
@@ -37,7 +41,7 @@ export function VaultStatement({ vault }) {
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
         <div>
           <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 4px" }}>
-            Vault statement — <span style={{ color: "var(--parch)" }}>{vault.symbol}</span>
+            Loan statement · <span style={{ color: "var(--parch)" }}>{vault.symbol}</span>
           </p>
           <p className="mono" style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0 }}>
             {shortAddress(vault.address)}
@@ -47,35 +51,35 @@ export function VaultStatement({ vault }) {
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 14, borderTop: "1px solid var(--hairline)" }}>
-        <Row label="Principal" value={amount(vault.principal)} />
+        <Row label="Amount borrowed" value={amount(vault.principal)} />
         <Row
           label={vault.depositPaid ? "Deposit paid" : "Deposit required"}
           value={amount(vault.depositPaid ? vault.deposit : vault.requiredDeposit)}
         />
         {vault.insurancePremium > 0n && (
-          <Row label="Insurance premium" value={amount(vault.insurancePremium)} />
+          <Row label="Protection fee" value={amount(vault.insurancePremium)} />
         )}
         <Row label="Riskiest assets allowed" value={vault.maxTierLabel} />
-        <Row label="Interest rate" value={vault.aprBps != null ? `${Number(vault.aprBps) / 100}% APR` : "—"} />
+        <Row label="Interest rate" value={vault.aprBps != null ? `${Number(vault.aprBps) / 100}% a year` : "—"} />
 
         {!vault.isSettled && (
           <>
             <Row label="Interest so far" value={amount(vault.fee)} />
-            <Row label="Interest at full term" value={amount(vault.fullTermFee)} />
+            <Row label="Interest if held to the end date" value={amount(vault.fullTermFee)} />
             {vault.minimumFeeBps > 0 && (
               <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 0", lineHeight: 1.5 }}>
                 Interest builds up day by day, with a minimum charge of {vault.minimumFeeBps / 100}% of the
                 amount borrowed — so a loan closed early still pays at least that.
               </p>
             )}
-            <Row label="Lender receives if settled now" value={amount(lenderNow)} />
-            <Row label="Lender receives if held to deadline" value={amount(lenderAtTerm)} />
+            <Row label="Lender is owed if closed now" value={amount(lenderNow)} />
+            <Row label="Lender is owed at the end date" value={amount(lenderAtTerm)} />
           </>
         )}
-        <Row label="Deadline" value={vault.isSettled ? "Settled" : formatCountdown(vault.deadline, chainNow)} />
+        <Row label="End date" value={vault.isSettled ? "Closed" : formatCountdown(vault.deadline, chainNow)} />
         {!vault.isSettled && vault.insuredUntil !== undefined && (
           <Row
-            label="Insurance cover ends"
+            label="Reserve cover ends"
             value={insuredText(vault.insuredUntil, chainNow)}
           />
         )}
@@ -88,8 +92,8 @@ export function VaultStatement({ vault }) {
       {!vault.isSettled && vault.insuredUntil !== undefined && chainNow !== undefined && (
         <p style={{ fontSize: 12, color: chainNow > vault.insuredUntil ? "var(--brick)" : "var(--parch-dim)", margin: "10px 0 0", lineHeight: 1.5 }}>
           {chainNow > vault.insuredUntil
-            ? "The insured window has passed. The loan can still be settled, but the insurance pool will no longer cover a shortfall in the lender's principal."
-            : `If this loan settles at a loss larger than the deposit, the insurance pool tops up the lender's principal — provided it settles before ${new Date(vault.insuredUntil * 1000).toLocaleString()}.`}
+            ? "The covered period has passed. The loan can still be closed, but the protection reserve will no longer cover a shortfall in the lender's principal."
+            : `If this loan closes at a loss larger than the deposit, the protection reserve tops up the lender's principal, provided it closes before ${new Date(vault.insuredUntil * 1000).toLocaleString()}.`}
         </p>
       )}
 
@@ -98,10 +102,10 @@ export function VaultStatement({ vault }) {
       {!vault.isSettled && vault.heldAssetCount > 0 && (
         <div style={panelStyle}>
           <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0, lineHeight: 1.5 }}>
-            Holding {vault.heldAssetCount} foreign asset{vault.heldAssetCount > 1 ? "s" : ""} from directional
-            swaps. When the loan settles, {vault.heldAssetCount > 1 ? "they are" : "it is"} sold back to{" "}
-            {vault.symbol} at close to the recent average market price. If an asset cannot be sold at all, the
-            loan can instead be settled by handing it over, 7 days after the grace period ends.
+            Holding {vault.heldAssetCount} asset{vault.heldAssetCount > 1 ? "s" : ""} bought with the loan. When
+            the loan closes, {vault.heldAssetCount > 1 ? "they are" : "it is"} sold back to {vault.symbol} near the
+            recent average market price. If an asset can't be sold at all, the loan can instead be closed by
+            handing it over, 7 days after the grace period ends.
           </p>
         </div>
       )}
@@ -118,29 +122,29 @@ function Outcome({ vault, amount }) {
         Outcome — <span style={{ color: severityColor(vault.lossSeverity) }}>{vault.lossSeverityLabel}</span>
       </p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <Row small label={inKind ? "Cash in the vault" : "Vault value at settlement"} value={amount(vault.settledTotalReturned)} />
-        {vault.settledInsuranceDraw > 0n && <Row small label="Insurance draw" value={amount(vault.settledInsuranceDraw)} />}
+        <Row small label={inKind ? "Cash in the vault" : "Vault value at closing"} value={amount(vault.settledTotalReturned)} />
+        {vault.settledInsuranceDraw > 0n && <Row small label="Paid by the protection reserve" value={amount(vault.settledInsuranceDraw)} />}
         {vault.settledInsuranceDeferred > 0n && (
-          <Row small label="Insurance held for the lender" value={amount(vault.settledInsuranceDeferred)} />
+          <Row small label="Reserve payment held for the lender" value={amount(vault.settledInsuranceDeferred)} />
         )}
         <Row small label={inKind ? "Lender — cash" : "Lender received"} value={amount(vault.settledLenderPayout)} />
         <Row small label={inKind ? "Borrower — cash" : "Borrower received"} value={amount(vault.settledBorrowerPayout)} />
         <Row small label="Interest charged" value={amount(vault.settledFee)} />
         {vault.settledProtocolFee > 0n && <Row small label="Protocol fee" value={amount(vault.settledProtocolFee)} />}
         {vault.settledReferrerFee > 0n && <Row small label="Referrer fee" value={amount(vault.settledReferrerFee)} />}
-        {vault.settledBounty > 0n && <Row small label="Keeper bounty" value={amount(vault.settledBounty)} />}
+        {vault.settledBounty > 0n && <Row small label="Keeper reward" value={amount(vault.settledBounty)} />}
       </div>
       {vault.settledInsuranceDeferred > 0n && (
         <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "10px 0 0", lineHeight: 1.5 }}>
-          The token would not let the insurance pool pay the lender at settlement, so the pool is holding
-          that amount for them. The lender claims it from the Lend page once the token allows the transfer.
+          The token wouldn't let the protection reserve pay the lender at closing, so the reserve is
+          holding that amount for them. The lender claims it from the Lend page once the token allows it.
         </p>
       )}
       {inKind && (
         <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "10px 0 0", lineHeight: 1.5 }}>
-          Settled in kind: assets the vault could not sell were handed over at their TWAP value — to the
-          lender up to what was still owed, the rest to the borrower. Those handovers are not in the cash
-          figures above, so whether the lender was made whole cannot be read from them alone.
+          Closed by handing over assets: what the vault couldn't sell was handed over at its average market
+          value, to the lender up to what was still owed and the rest to the borrower. Those handovers aren't
+          in the cash figures above, so whether the lender was made whole can't be read from them alone.
         </p>
       )}
     </div>

@@ -143,6 +143,22 @@ export function BorrowerTab() {
   const [swapAsset, setSwapAsset] = useState("");
   const [swapAmountIn, setSwapAmountIn] = useState("");
   const [swapMinOut, setSwapMinOut] = useState("");
+  // December 2026: the "least you'll accept" is filled in with the vault's own
+  // floor until the borrower types their own figure (decision of 6 Dec 2026).
+  const [minOutTouched, setMinOutTouched] = useState(false);
+  // Invest · Sell · Close the loan. null: the default for the loan's state.
+  const [loanTab, setLoanTab] = useState(null);
+  // The tracker's steps 2 and 3 are links on the manage-your-loan screen:
+  // step 2 opens "Take another loan", step 3 goes to "Your loans".
+  const [anotherOpen, setAnotherOpen] = useState(false);
+  const anotherRef = useRef(null);
+  const loansRef = useRef(null);
+  function scrollTo(ref) {
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => ref.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 0);
+  }
+  function openAnother() { setAnotherOpen(true); scrollTo(anotherRef); }
+  function goToLoans() { setAnotherOpen(false); scrollTo(loansRef); }
   const swapAction = useVaultAction();
 
   const { data: whitelistedAssets } = useReadContract({
@@ -279,7 +295,16 @@ export function BorrowerTab() {
   // output is only meaningful against the amount and asset it was derived from.
   useEffect(() => {
     setSwapMinOut("");
+    setMinOutTouched(false);
   }, [swapAmountIn, swapAsset]);
+  // Pre-fill with the least the vault itself accepts. The vault refuses any
+  // worse price regardless, so this loosens nothing; it saves the borrower
+  // working out a figure.
+  useEffect(() => {
+    if (!minOutTouched && quoteOk && floorOut !== undefined && swapAssetDecimals !== undefined) {
+      setSwapMinOut(formatUnits(floorOut, swapAssetDecimals));
+    }
+  }, [floorOut, quoteOk, swapAssetDecimals, minOutTouched]);
   const parsedSwapMinOut = tryParseUnits(swapMinOut, swapAssetDecimals);
 
   const swapInputsValid = Boolean(
@@ -324,7 +349,7 @@ export function BorrowerTab() {
   if (!elig.eligible && vaultList.length === 0) {
     return (
       <div className="br">
-        <BorrowHeader step={1} />
+        <BorrowHeader current={1} />
         <UnclaimedBanner address={address} />
         <KycGate address={address} role="borrower" onEligible={elig.refetch} />
         {hasClosedLoans && <HistoryLink />}
@@ -340,7 +365,7 @@ export function BorrowerTab() {
   if (!vault) {
     return (
       <div className="br">
-        <BorrowHeader step={2} />
+        <BorrowHeader current={2} done={[1]} />
         {justClosed && (
           <div className="notice-bar" role="status" style={{ borderColor: "rgba(134,173,145,0.45)", background: "rgba(134,173,145,0.08)" }}>
             <span>Your loan has closed. Its outcome, and anything waiting to be claimed, is in loan history.</span>
@@ -382,11 +407,11 @@ export function BorrowerTab() {
     !vault.depositPaid && (depositAllowance === undefined || depositAllowance < depositTotal);
   const depositDisabled = vault.isSettled || vault.depositPaid || vault.isExpired;
   const depositReason = vault.isSettled
-    ? "Vault already settled."
+    ? "This loan is already closed."
     : vault.depositPaid
-    ? "Deposit already paid for this vault."
+    ? "The deposit is already paid."
     : vault.isExpired
-    ? "Loan deadline has passed."
+    ? "The loan's end date has passed."
     : null;
 
   async function approveDeposit() {
@@ -410,25 +435,25 @@ export function BorrowerTab() {
   const swapChecking = swapInputsValid && swapPreflight.status === "checking";
   const swapDisabled = !swapInputsValid || swapPreflight.status === "would-revert" || swapChecking;
   const swapDisabledReason = !vault.depositPaid
-    ? "Pay the deposit before swapping."
+    ? "Pay the deposit before investing."
     : !canAct
-    ? "Vault is settled or past its deadline."
+    ? "This loan is closed or past its end date."
     : !swapAsset
-    ? "No destination asset is available to this vault."
+    ? "No asset is available to buy with this loan."
     : !swapFee
-    ? "No approved pool for this pair."
+    ? "There's no approved pool for this asset yet."
     : parsedSwapIn === undefined
-    ? "Enter a valid amount to swap."
+    ? "Enter the amount to spend."
     : parsedSwapMinOut === undefined
-    ? "Enter a minimum output amount."
+    ? "Enter the least you'll accept."
     : parsedSwapIn > vault.investableRemaining
-    ? `Exceeds investable balance (${formatTokenAmount(vault.investableRemaining, vault.decimals)} ${vault.symbol}).`
+    ? `That's more than the loan has left to invest (${formatTokenAmount(vault.investableRemaining, vault.decimals)} ${vault.symbol}).`
     : budget.blocked
     ? "A holding cannot be priced right now, so the vault accepts no new purchases until it reprices or is sold. Selling is always allowed."
     : budgetRoom !== undefined && parsedSwapIn > budgetRoom
     ? `That is more than this loan's investment limit allows in ${symbolForToken(chainId, swapAsset)}: at most about ${formatTokenAmount(budgetRoom, vault.decimals)} ${vault.symbol} more.`
     : swapChecking
-    ? "Checking with the contract…"
+    ? "Checking with the contracts…"
     : swapPreflight.status === "would-revert"
     ? explainSwapRefusal(swapPreflight.reason, parsedSwapMinOut, floorOut, swapAssetDecimals)
     : null;
@@ -436,15 +461,28 @@ export function BorrowerTab() {
   const hasTierBlocked = [...unavailableTargets.values()].includes("tier");
   const hasPoolBlocked = [...unavailableTargets.values()].includes("pool");
 
+  const targetSymbol = symbolForToken(chainId, swapAsset) || "—";
+  const onLoanDone = () => { refetchVaultData(); refetchVaultList(); refetchVaultStatuses(); refetchHeldAssets(); };
+  const tab = loanTab ?? (canAct ? "invest" : "close");
+
   return (
     <div className="br br-loan">
-      <BorrowHeader step={3} />
+      <BorrowHeader
+        current={anotherOpen ? 2 : 3}
+        done={[1]}
+        links={anotherOpen ? { 3: goToLoans } : { 2: openAnother }}
+      />
       <UnclaimedBanner address={address} />
       {/* December 2026: a borrower with an open loan can still take another
           (the contracts allow several), so the offers are here too. Before,
           they appeared only when no loan was open. */}
       {elig.eligible && (
-        <details className="br-another">
+        <details
+          className="br-another"
+          ref={anotherRef}
+          open={anotherOpen}
+          onToggle={(e) => setAnotherOpen(e.currentTarget.open)}
+        >
           <summary>
             <span className="br-another-title">Take another loan</span>
             <span className="br-another-sub">See the open lending offers. A new loan opens in its own vault, separate from this one.</span>
@@ -456,226 +494,282 @@ export function BorrowerTab() {
       )}
 
       {!elig.eligible && (
-        <div style={{ ...cardStyle, borderColor: "var(--brick)" }}>
-          <p style={{ fontSize: 12, color: "var(--brick)", margin: 0, lineHeight: 1.6 }}>
-            {elig.reason} Your existing loans are unaffected and can be repaid and settled as normal;
-            a new loan needs a current attestation.
-          </p>
+        <div className="ld-hint bad" style={{ margin: 0, padding: "14px 18px", border: "1px solid var(--brick)", borderRadius: "var(--radius-sm)" }}>
+          {elig.reason} Your open loans are unaffected and can be repaid and closed as normal; a new loan
+          needs a current identity check.
         </div>
       )}
 
-      {/* Only shown once there is a choice to make. */}
+      {/* Your loans: one card each when there is more than one to choose from. */}
+      <div ref={loansRef} className="br-anchor" />
       {vaultList.length > 1 && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-          {vaultList.map((v) => {
-            const active = v.address === latestVaultAddress;
-            return (
-              <button
+        <section className="br-section" aria-labelledby="br-loans-title" style={{ gap: 12 }}>
+          <h2 id="br-loans-title" className="ld-section-title">Your loans ({vaultList.length})</h2>
+          <div className="br-picker" role="tablist" aria-label="Your loans">
+            {vaultList.map((v) => (
+              <LoanPickerCard
                 key={v.address}
-                type="button"
-                onClick={() => selectVault(v.address)}
-                style={{
-                  border: `1px solid ${active ? "var(--brass)" : "var(--hairline)"}`,
-                  background: active ? "var(--brass)" : "transparent",
-                  color: active ? "#1C1C1A" : "var(--parch-dim)",
-                  borderRadius: 6, padding: "5px 12px", fontSize: 12,
-                  cursor: "pointer", fontWeight: active ? 600 : 400,
-                }}
-              >
-                {v.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <BorrowerLoanSummary vault={vault} budget={budget} />
-
-      <VaultStatement vault={vault} />
-
-
-      {/* --- Deposit --- */}
-      {!vault.isSettled && !vault.depositPaid && (
-        <div style={cardStyle}>
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 4px" }}>Deposit</p>
-
-          {/* Two amounts leave the borrower's wallet in one transaction, and
-              only one of them comes back. */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, margin: "0 0 12px" }}>
-            <CostRow
-              label="Deposit — returned at settlement, less any loss"
-              value={`${formatTokenAmount(vault.requiredDeposit, vault.decimals)} ${vault.symbol}`}
-            />
-            {vault.insurancePremium > 0n && (
-              <>
-                <CostRow
-                  label="Insurance premium — not refunded"
-                  value={`${formatTokenAmount(vault.insurancePremium, vault.decimals)} ${vault.symbol}`}
-                />
-                <CostRow
-                  label="Total payable now"
-                  value={`${formatTokenAmount(depositTotal, vault.decimals)} ${vault.symbol}`}
-                  emphasis
-                />
-              </>
-            )}
-          </div>
-
-          <ActionButton
-            label={needsDepositApproval ? `Approve ${vault.symbol}` : "Pay deposit"}
-            primary={!depositDisabled}
-            disabled={depositDisabled}
-            disabledReason={depositReason}
-            loading={needsDepositApproval ? (approvePending || approveConfirming) && depositApproving : depositAction.isPending || depositAction.isConfirming}
-            onClick={needsDepositApproval ? approveDeposit : () => depositAction.call(latestVaultAddress, "payDeposit")}
-          />
-          {(approveError || depositAction.error) && (
-            <p style={{ fontSize: 12, color: "var(--brick)", marginTop: 10 }}>
-              {approveError?.shortMessage || approveError?.message || depositAction.error?.shortMessage || depositAction.error?.message}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* --- Directional swap --- */}
-      {canAct && swapTargets.length > 0 && (
-        <div style={cardStyle}>
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 12px" }}>
-            Swap {vault.symbol} for another whitelisted asset
-          </p>
-
-          <Field label="Destination asset">
-            <AssetSwitcher
-              assets={swapTargets}
-              chainId={chainId}
-              value={swapAsset}
-              onChange={setSwapAsset}
-              unavailable={unavailableTargets}
-            />
-            {hasTierBlocked && (
-              <p style={{ fontSize: 12, color: "var(--slate)", margin: "6px 0 0", lineHeight: 1.5 }}>
-                Crossed-out assets are riskier than this loan allows: the lender limited it to{" "}
-                {vault.maxTierLabel} assets when it began, and an asset counts at the riskiest tier it
-                has held since then.
-              </p>
-            )}
-            {hasPoolBlocked && (
-              <p style={{ fontSize: 12, color: "var(--slate)", margin: "6px 0 0", lineHeight: 1.5 }}>
-                Some assets have no pool approved against {vault.symbol} yet, so they cannot be swapped
-                into.
-              </p>
-            )}
-          </Field>
-
-          <InvestmentLimit vault={vault} budget={budget} budgetRoom={budgetRoom} targetSymbol={symbolForToken(chainId, swapAsset)} onUseMax={(v) => setSwapAmountIn(v)} />
-
-          {swapFee ? (
-            <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 12px", lineHeight: 1.5 }}>
-              Trades through the {FEE_LABELS[swapFee] || `${swapFee / 10000}%`} pool
-              {heldByAddress.has(swapAsset.toLowerCase())
-                ? " — the pool this vault's open position was bought through."
-                : " — the one the protocol approves for this pair."}
-            </p>
-          ) : null}
-
-          <Row2>
-            <Field label={`Amount to swap (${vault.symbol})`}>
-              <input value={swapAmountIn} onChange={(e) => setSwapAmountIn(e.target.value)} className="input" placeholder="0.0" />
-            </Field>
-            <Field label={`Min. output (${symbolForToken(chainId, swapAsset) || "—"})`}>
-              <input value={swapMinOut} onChange={(e) => setSwapMinOut(e.target.value)} className="input" placeholder="0.0" />
-              {quoteOk && swapAssetDecimals !== undefined && (
-                <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 5, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 11, color: "var(--parch-dim)" }}>
-                    TWAP {formatTokenAmount(twapOut, swapAssetDecimals)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSwapMinOut(formatUnits(floorOut, swapAssetDecimals))}
-                    style={{
-                      background: "transparent", border: "none", padding: 0,
-                      fontSize: 11, color: "var(--brass)", cursor: "pointer", textDecoration: "underline",
-                    }}
-                  >
-                    use {formatTokenAmount(floorOut, swapAssetDecimals)}
-                  </button>
-                  <span style={{ fontSize: 11, color: "var(--slate)" }}>
-                    — the least this vault accepts
-                  </span>
-                </div>
-              )}
-              {parsedSwapIn && swapQuote && !quoteOk && (
-                <p style={{ fontSize: 12, color: "var(--brick)", margin: "5px 0 0", lineHeight: 1.5 }}>
-                  The approved pool cannot be priced right now — it has too little price history for the
-                  TWAP window — so the swap would be refused.
-                </p>
-              )}
-            </Field>
-          </Row2>
-
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 12px", lineHeight: 1.5 }}>
-            The least you will accept for this trade. The vault also refuses any price more than a
-            little below the recent average market price, so a lower minimum does not loosen that
-            protection.
-          </p>
-
-          <ActionButton
-            label={`Swap to ${symbolForToken(chainId, swapAsset) || "—"}`}
-            primary={!swapDisabled}
-            disabled={swapDisabled}
-            disabledReason={swapDisabledReason}
-            loading={swapAction.isPending || swapAction.isConfirming}
-            onClick={() => swapAction.call(latestVaultAddress, "swap", [swapAsset, parsedSwapIn, parsedSwapMinOut, swapFee])}
-          />
-          {swapAction.error && (
-            <p style={{ fontSize: 12, color: "var(--brick)", marginTop: 10 }}>
-              {swapAction.error.shortMessage || swapAction.error.message}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* --- Swap back held assets --- */}
-      {canAct && heldAssets.length > 0 && (
-        <div>
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 10px" }}>
-            Held foreign assets ({heldAssets.length}) — sold back to {vault.symbol} at settlement
-            if not closed manually first
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {heldAssets.map((held) => (
-              <SwapBackRow
-                key={held.address}
-                vaultAddress={latestVaultAddress}
-                held={held}
-                loanSymbol={vault.symbol}
-                loanDecimals={vault.decimals}
-                onDone={() => {
-                  refetchVaultData();
-                  refetchHeldAssets();
-                }}
+                vaultAddress={v.address}
+                active={v.address === latestVaultAddress}
+                onSelect={() => { selectVault(v.address); setLoanTab(null); }}
               />
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* --- Settle, settle in kind, cancel, claim --- */}
-      <VaultActions
-        vault={vault}
-        role="borrower"
-        onDone={() => { refetchVaultData(); refetchVaultList(); refetchVaultStatuses(); refetchHeldAssets(); }}
-      />
+      <section className="br-loanbox" aria-labelledby="br-loan-title">
+        <h2 id="br-loan-title" className="cv-sr">Your loan</h2>
+        <BorrowerLoanSummary vault={vault} budget={budget} />
+
+        {/* --- Deposit (only for a loan a lender opened for you directly) ---
+            payDeposit pulls the deposit AND the protection fee in a single
+            transfer, so an approval covering only the deposit reverts. Taking
+            an offer pays both in the same step; this is for a loan a lender
+            opened for you directly. */}
+        {!vault.isSettled && !vault.depositPaid && (
+          <div className="br-deposit">
+            <p className="ld-subtitle" style={{ marginBottom: 6 }}>Pay your deposit to start the loan</p>
+            <p className="ld-hint" style={{ marginTop: 0 }}>
+              The lender has opened this loan for you. It starts once you pay; until then nothing can be
+              invested.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, margin: "6px 0 14px", maxWidth: 520 }}>
+              <CostRow
+                label="Deposit (returned when the loan closes, less any loss)"
+                value={`${formatTokenAmount(vault.requiredDeposit, vault.decimals)} ${vault.symbol}`}
+              />
+              {vault.insurancePremium > 0n && (
+                <>
+                  <CostRow
+                    label="Protection fee (not refunded)"
+                    value={`${formatTokenAmount(vault.insurancePremium, vault.decimals)} ${vault.symbol}`}
+                  />
+                  <CostRow
+                    label="You pay now"
+                    value={`${formatTokenAmount(depositTotal, vault.decimals)} ${vault.symbol}`}
+                    emphasis
+                  />
+                </>
+              )}
+            </div>
+            <div style={{ maxWidth: 360 }}>
+              <ActionButton
+                label={needsDepositApproval ? `Approve ${vault.symbol}` : "Pay deposit"}
+                primary={!depositDisabled}
+                disabled={depositDisabled}
+                disabledReason={depositReason}
+                loading={needsDepositApproval ? (approvePending || approveConfirming) && depositApproving : depositAction.isPending || depositAction.isConfirming}
+                onClick={needsDepositApproval ? approveDeposit : () => depositAction.call(latestVaultAddress, "payDeposit")}
+              />
+            </div>
+            {(approveError || depositAction.error) && (
+              <p className="ld-hint bad">
+                {approveError?.shortMessage || approveError?.message || depositAction.error?.shortMessage || depositAction.error?.message}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* --- Invest · Sell · Close the loan --- */}
+        <div className="br-tabs" role="tablist" aria-label="What to do with this loan">
+          {[
+            ["invest", "Invest"],
+            ["sell", `Sell${heldAssets.length ? ` (${heldAssets.length})` : ""}`],
+            ["close", "Close the loan"],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={`br-tab-${key}`}
+              aria-selected={tab === key}
+              aria-controls={`br-panel-${key}`}
+              className={`br-tab${tab === key ? " active" : ""}`}
+              onClick={() => setLoanTab(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="br-panel" role="tabpanel" id={`br-panel-${tab}`} aria-labelledby={`br-tab-${tab}`}>
+          {tab === "invest" && (
+            !canAct ? (
+              <p className="ld-hint" style={{ margin: 0 }}>
+                This loan is past its end date, so nothing more can be bought. Close it from "Close the loan".
+              </p>
+            ) : !vault.depositPaid ? (
+              <p className="ld-hint" style={{ margin: 0 }}>Pay the deposit above first; then you can invest the loan.</p>
+            ) : swapTargets.length === 0 ? (
+              <p className="ld-hint" style={{ margin: 0 }}>No other assets are approved yet.</p>
+            ) : (
+              <div className="br-invest">
+                <div className="ld-field">
+                  <span className="ld-field-label">
+                    Buy{" "}
+                    <InfoTip label="Which assets you can buy">
+                      Only approved assets, up to the riskiest level the lender allowed for this loan
+                      ({vault.maxTierLabel}). Crossed-out assets are riskier than that, or have no approved
+                      pool against {vault.symbol} yet. An asset counts at the riskiest level it has had
+                      since this loan began.
+                    </InfoTip>
+                  </span>
+                  <AssetSwitcher
+                    assets={swapTargets}
+                    chainId={chainId}
+                    value={swapAsset}
+                    onChange={setSwapAsset}
+                    unavailable={unavailableTargets}
+                  />
+                  {(hasTierBlocked || hasPoolBlocked) && (
+                    <p className="ld-hint" style={{ margin: "6px 0 0" }}>
+                      {hasTierBlocked && `Crossed-out assets are riskier than this loan allows (${vault.maxTierLabel}). `}
+                      {hasPoolBlocked && `Some have no approved pool against ${vault.symbol} yet.`}
+                    </p>
+                  )}
+                </div>
+
+                <InvestmentLimit vault={vault} budget={budget} budgetRoom={budgetRoom} targetSymbol={targetSymbol} onUseMax={(v) => setSwapAmountIn(v)} />
+
+                <div className="ld-row3">
+                  <div className="ld-field">
+                    <label className="ld-field-label" htmlFor="br-spend">Amount to spend ({vault.symbol})</label>
+                    <input id="br-spend" value={swapAmountIn} onChange={(e) => setSwapAmountIn(e.target.value)} className="input" placeholder="0.0" inputMode="decimal" />
+                  </div>
+                  <div className="ld-field">
+                    <span className="ld-field-label">
+                      <label htmlFor="br-least">Least you'll accept ({targetSymbol})</label>{" "}
+                      <InfoTip label="The least you'll accept">
+                        Filled in with the least this vault itself accepts: the recent average market price
+                        {swapFee ? ` from the ${FEE_LABELS[swapFee] || `${swapFee / 10000}%`} pool approved for this pair` : ""}, less a
+                        small tolerance. The vault refuses any worse price whatever you enter, so a lower
+                        figure loosens nothing; a higher one only makes it stricter.
+                      </InfoTip>
+                    </span>
+                    <input
+                      id="br-least"
+                      value={swapMinOut}
+                      onChange={(e) => { setSwapMinOut(e.target.value); setMinOutTouched(true); }}
+                      className="input"
+                      placeholder="0.0"
+                      inputMode="decimal"
+                    />
+                  </div>
+                </div>
+                {quoteOk && swapAssetDecimals !== undefined && (
+                  <p className="ld-hint" style={{ margin: 0 }}>
+                    At the average market price you'd get about {formatTokenAmount(twapOut, swapAssetDecimals)} {targetSymbol}.
+                  </p>
+                )}
+                {parsedSwapIn && swapQuote && !quoteOk && (
+                  <p className="ld-hint bad" style={{ margin: 0 }}>
+                    The approved pool can't be priced right now (too little recent price history), so the
+                    purchase would be refused. Try again shortly.
+                  </p>
+                )}
+
+                <div style={{ maxWidth: 360, marginTop: 4 }}>
+                  <ActionButton
+                    label={`Buy ${targetSymbol}`}
+                    primary={!swapDisabled}
+                    disabled={swapDisabled}
+                    disabledReason={swapDisabledReason}
+                    loading={swapAction.isPending || swapAction.isConfirming}
+                    onClick={() => swapAction.call(latestVaultAddress, "swap", [swapAsset, parsedSwapIn, parsedSwapMinOut, swapFee])}
+                  />
+                </div>
+                {swapAction.error && <p className="ld-hint bad">{swapAction.error.shortMessage || swapAction.error.message}</p>}
+              </div>
+            )
+          )}
+
+          {tab === "sell" && (
+            heldAssets.length === 0 ? (
+              <p className="ld-hint" style={{ margin: 0 }}>
+                You don't hold anything yet. Assets you buy appear here to sell back to {vault.symbol}.
+              </p>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <p className="ld-hint" style={{ margin: 0 }}>
+                  Anything still held when the loan closes is sold back to {vault.symbol} automatically, near
+                  the average market price. You can sell earlier here.
+                </p>
+                {heldAssets.map((held) => (
+                  <SwapBackRow
+                    key={held.address}
+                    vaultAddress={latestVaultAddress}
+                    held={held}
+                    loanSymbol={vault.symbol}
+                    loanDecimals={vault.decimals}
+                    onDone={() => {
+                      refetchVaultData();
+                      refetchHeldAssets();
+                    }}
+                  />
+                ))}
+              </div>
+            )
+          )}
+
+          {tab === "close" && (
+            /* --- Close, close by handing over assets, cancel, claim --- */
+            <VaultActions vault={vault} role="borrower" onDone={onLoanDone} />
+          )}
+        </div>
+
+        <details className="br-statement">
+          <summary>Full loan statement</summary>
+          <div style={{ marginTop: 14 }}>
+            <VaultStatement vault={vault} />
+          </div>
+        </details>
+      </section>
 
       <BorrowerRisks />
     </div>
   );
 }
 
+/** One of the borrower's loans, as a card to choose it by. */
+function LoanPickerCard({ vaultAddress, active, onSelect }) {
+  const { vault } = useVaultData(vaultAddress);
+  const chainNow = useChainNow(60);
+  if (!vault) return null;
+  const awaiting = vault.depositPaid === false;
+  const past = vault.isExpired;
+  const tone = awaiting ? "wait" : past ? "act" : "ok";
+  const deadline = vault.deadline != null ? Number(vault.deadline) : undefined;
+  const left = deadline !== undefined && chainNow !== undefined ? deadline - chainNow : undefined;
+  const ends = left === undefined ? "—" : left <= 0 ? "Past end date: close it" : `Ends in ${spanText(left)}`;
+  return (
+    <button type="button" role="tab" aria-selected={active} onClick={onSelect} className={`br-pick status-${tone}${active ? " active" : ""}`}>
+      <span className="br-pick-amt mono">{formatTokenAmount(vault.principal, vault.decimals)} {vault.symbol}</span>
+      <span className="br-pick-sub">
+        {vault.aprBps != null ? `${Number(vault.aprBps) / 100}% a year` : "—"} · {awaiting ? "Waiting for your deposit" : ends}
+      </span>
+    </button>
+  );
+}
+
+function spanText(seconds) {
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  if (d > 0) return `${d} day${d === 1 ? "" : "s"}${h ? ` ${h}h` : ""}`;
+  const m = Math.floor((seconds % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${Math.max(m, 1)}m`;
+}
+
 const BORROW_STEPS = ["Identity check", "Choose an offer", "Manage your loan"];
 
-/** The page heading and where the borrower is in the journey. */
-function BorrowHeader({ step }) {
+/**
+ * The page heading and where the borrower is in the journey.
+ *
+ * current: the step being shown. done: steps finished (a tick). links: steps
+ * that can be jumped to from here, with what to do; on the manage-your-loan
+ * screen, step 2 opens "Take another loan" and step 3 goes to "Your loans".
+ */
+function BorrowHeader({ current, done = [], links = {} }) {
   return (
     <header className="br-head">
       <p className="ld-kicker">Trading Vault · Borrow</p>
@@ -687,11 +781,21 @@ function BorrowHeader({ step }) {
       <ol className="br-tracker" aria-label="Your progress">
         {BORROW_STEPS.map((label, i) => {
           const n = i + 1;
-          const state = n < step ? "done" : n === step ? "now" : "next";
+          const state = done.includes(n) ? "done" : n === current ? "now" : links[n] ? "link" : "next";
+          const mark = state === "done" ? "\u2713" : n;
           return (
             <li key={label} className={`br-track ${state}`} aria-current={state === "now" ? "step" : undefined}>
-              <span className="br-track-n" aria-hidden="true">{state === "done" ? "\u2713" : n}</span>
-              {label}
+              {state === "link" ? (
+                <button type="button" className="br-track-btn" onClick={links[n]}>
+                  <span className="br-track-n" aria-hidden="true">{mark}</span>
+                  {label}
+                </button>
+              ) : (
+                <>
+                  <span className="br-track-n" aria-hidden="true">{mark}</span>
+                  {label}
+                </>
+              )}
             </li>
           );
         })}
@@ -750,15 +854,15 @@ function SwapBackRow({ vaultAddress, held, loanSymbol, loanDecimals, onDone }) {
   const checking = inputsValid && preflight.status === "checking";
   const disabled = !inputsValid || preflight.status === "would-revert" || checking;
   const disabledReason = parsedAmountIn === undefined
-    ? "Enter a valid amount."
+    ? "Enter the amount to sell."
     : parsedMinOut === undefined
-    ? "Enter a minimum output."
+    ? "Enter the least you'll accept."
     : parsedAmountIn > max
     // The displayed figure is rounded for legibility, so typing what is on
     // screen can exceed the real one by a few wei.
-    ? "Amount exceeds what this vault holds — use Max for the exact figure."
+    ? "That's more than the vault holds. Use Sell all for the exact figure."
     : checking
-    ? "Checking with the contract…"
+    ? "Checking with the contracts…"
     : preflight.status === "would-revert"
     ? explainSwapBackRefusal(preflight.reason)
     : null;
@@ -766,60 +870,57 @@ function SwapBackRow({ vaultAddress, held, loanSymbol, loanDecimals, onDone }) {
   const donated = held.balance > held.recorded;
 
   return (
-    <div style={cardStyle}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10, gap: 12 }}>
-        <span className="mono" style={{ fontSize: 13, color: "var(--parch)" }}>
-          {held.symbol}
-          {held.feeTier ? (
-            <span style={{ fontSize: 11, color: "var(--parch-dim)" }}> · {FEE_LABELS[held.feeTier] || held.feeTier} pool</span>
-          ) : null}
-        </span>
-        <span className="mono" style={{ fontSize: 12, color: "var(--parch-dim)" }}>
-          Held: {formatTokenAmount(max, held.decimals)}
-          <button
-            type="button"
-            onClick={() => setAmountIn(formatUnits(max, held.decimals))}
-            style={{
-              background: "none", border: "none", padding: "0 0 0 8px",
-              color: "var(--slate)", fontSize: 11, cursor: "pointer", textDecoration: "underline",
-            }}
-          >
-            Max
+    <div className="br-hold">
+      <div className="br-hold-head">
+        <span className="br-hold-sym mono">{held.symbol}</span>
+        <span className="note" style={{ fontSize: 13 }}>
+          You hold <span className="mono" style={{ color: "var(--parch)" }}>{formatTokenAmount(max, held.decimals)}</span>
+          <button type="button" className="ld-link" style={{ marginLeft: 8 }} onClick={() => setAmountIn(formatUnits(max, held.decimals))}>
+            Sell all
           </button>
         </span>
       </div>
       {donated && (
-        <p style={{ fontSize: 12, color: "var(--slate)", margin: "0 0 10px", lineHeight: 1.5 }}>
-          The vault's balance is {formatTokenAmount(held.balance, held.decimals)}; the excess was sent to it
-          directly rather than bought, and is not counted as the position.
+        <p className="ld-hint" style={{ marginTop: 0 }}>
+          The vault's balance is {formatTokenAmount(held.balance, held.decimals)}; the extra was sent to it
+          directly rather than bought, so it isn't counted as yours to sell.
         </p>
       )}
-      <Row2>
-        <Field label={`Amount (${held.symbol})`}>
+      <div className="ld-row3">
+        <div className="ld-field">
+          <label className="ld-field-label" htmlFor={`br-sell-${held.address}`}>Amount to sell ({held.symbol})</label>
           <input
+            id={`br-sell-${held.address}`}
             value={amountIn}
             onChange={(e) => setAmountIn(e.target.value)}
             className="input"
             placeholder={formatTokenAmount(max, held.decimals)}
+            inputMode="decimal"
           />
-        </Field>
-        <Field label={`Min. output (${loanSymbol})`}>
-          <input value={minOut} onChange={(e) => setMinOut(e.target.value)} className="input" placeholder="0.0" />
-        </Field>
-      </Row2>
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 10px", lineHeight: 1.5 }}>
-        The vault never sells for much less than the recent average market price, whatever minimum
-        you enter here; a higher minimum only makes it stricter.
-      </p>
-      <ActionButton
-        label={`Swap back to ${loanSymbol}`}
-        primary={!disabled}
-        disabled={disabled}
-        disabledReason={disabledReason}
-        loading={isPending || isConfirming}
-        onClick={() => call(vaultAddress, "swapBack", [held.address, parsedAmountIn, parsedMinOut])}
-      />
-      {error && <p style={{ fontSize: 12, color: "var(--brick)", marginTop: 8 }}>{error.shortMessage || error.message}</p>}
+        </div>
+        <div className="ld-field">
+          <span className="ld-field-label">
+            <label htmlFor={`br-sellmin-${held.address}`}>Least you'll accept ({loanSymbol})</label>{" "}
+            <InfoTip label="The least you'll accept">
+              The vault never sells for much less than the recent average market price
+              {held.feeTier ? ` in the ${FEE_LABELS[held.feeTier] || held.feeTier} pool it was bought through` : ""},
+              whatever you enter here; a higher figure only makes it stricter.
+            </InfoTip>
+          </span>
+          <input id={`br-sellmin-${held.address}`} value={minOut} onChange={(e) => setMinOut(e.target.value)} className="input" placeholder="0.0" inputMode="decimal" />
+        </div>
+      </div>
+      <div style={{ maxWidth: 360, marginTop: 4 }}>
+        <ActionButton
+          label={`Sell for ${loanSymbol}`}
+          primary={!disabled}
+          disabled={disabled}
+          disabledReason={disabledReason}
+          loading={isPending || isConfirming}
+          onClick={() => call(vaultAddress, "swapBack", [held.address, parsedAmountIn, parsedMinOut])}
+        />
+      </div>
+      {error && <p className="ld-hint bad">{error.shortMessage || error.message}</p>}
     </div>
   );
 }
@@ -834,7 +935,7 @@ function SwapBackRow({ vaultAddress, held, loanSymbol, loanDecimals, onDone }) {
  */
 function AssetSwitcher({ assets, chainId, value, onChange, unavailable }) {
   return (
-    <div style={{ display: "inline-flex", flexWrap: "wrap", background: "var(--ink)", border: "1px solid var(--hairline)", borderRadius: 8, padding: 3 }}>
+    <div className="ld-seg" role="group" aria-label="Asset to buy">
       {assets.map((asset) => {
         const active = asset === value;
         const why = unavailable?.get?.(asset.toLowerCase());
@@ -844,22 +945,16 @@ function AssetSwitcher({ assets, chainId, value, onChange, unavailable }) {
             key={asset}
             type="button"
             disabled={blocked}
+            aria-pressed={active && !blocked}
             title={
               why === "tier"
-                ? "Above this vault's risk ceiling — agreed with the lender at origination"
+                ? "Riskier than this loan allows, as agreed with the lender when it began"
                 : why === "pool"
-                ? "No approved pool against the loan asset"
+                ? "No approved pool against the loan currency yet"
                 : undefined
             }
             onClick={() => !blocked && onChange(asset)}
-            style={{
-              border: "none", borderRadius: 6, padding: "6px 14px", fontSize: 12,
-              cursor: blocked ? "not-allowed" : "pointer",
-              background: active && !blocked ? "var(--brass)" : "transparent",
-              color: blocked ? "var(--slate)" : (active ? "#1C1C1A" : "var(--parch-dim)"),
-              fontWeight: active && !blocked ? 600 : 400,
-              textDecoration: blocked ? "line-through" : "none",
-            }}
+            className={`ld-seg-btn${active && !blocked ? " active" : ""}${blocked ? " blocked" : ""}`}
           >
             {symbolForToken(chainId, asset)}
           </button>
@@ -897,19 +992,6 @@ function CostRow({ label, value, emphasis }) {
   );
 }
 
-function Field({ label, children }) {
-  return (
-    <div style={{ marginBottom: 12, flex: 1 }}>
-      <label style={{ fontSize: 12, color: "var(--parch-dim)", display: "block", marginBottom: 6 }}>{label}</label>
-      {children}
-    </div>
-  );
-}
-
-function Row2({ children }) {
-  return <div className="row2">{children}</div>;
-}
-
 function EmptyState({ message }) {
   return (
     <div style={{ background: "var(--panel)", borderRadius: 10, border: "1px solid var(--hairline)", padding: "24px 20px", textAlign: "center" }}>
@@ -917,13 +999,6 @@ function EmptyState({ message }) {
     </div>
   );
 }
-
-const cardStyle = {
-  background: "var(--panel)",
-  borderRadius: "var(--radius)",
-  border: "1px solid var(--hairline)",
-  padding: "18px 20px",
-};
 
 
 /**
@@ -1018,24 +1093,27 @@ function InvestmentLimit({ vault, budget, budgetRoom, targetSymbol, onUseMax }) 
   const pct = budget.usedBps / 100;
   const capPct = budget.targetCapBps !== undefined ? budget.targetCapBps / 100 : undefined;
   return (
-    <div style={{ background: "var(--ink)", border: "1px solid var(--hairline)", borderRadius: 8, padding: "10px 12px", margin: "0 0 12px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-        <span style={{ fontSize: 12, color: "var(--parch)", fontWeight: 600 }}>Investment limit used</span>
-        <span className="mono" style={{ fontSize: 12, color: "var(--parch)" }}>{pct.toFixed(1)}%</span>
+    <div className="br-limit">
+      <div className="br-limit-head">
+        <span>
+          Investment limit used{" "}
+          <InfoTip label="The investment limit">
+            Everything the vault holds shares one limit, so riskier assets use it up faster; selling frees
+            it again.{capPct !== undefined && ` ${targetSymbol}'s risk level allows up to ${capPct}% of the loan on its own.`}
+          </InfoTip>
+        </span>
+        <span className="mono">{pct.toFixed(1)}%</span>
       </div>
-      <div style={{ height: 6, background: "var(--hairline)", borderRadius: 3, margin: "6px 0 8px", overflow: "hidden" }}>
-        <div style={{ width: `${Math.min(100, pct)}%`, height: "100%", background: pct >= 99.5 ? "var(--brick)" : "var(--brass)" }} />
+      <div className="br-limit-bar" aria-hidden="true">
+        <div style={{ width: `${Math.min(100, pct)}%`, background: pct >= 99.5 ? "var(--brick)" : "var(--brass)" }} />
       </div>
       {budgetRoom !== undefined && targetSymbol && (
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0, lineHeight: 1.5 }}>
-          You can buy about{" "}
-          <button type="button" onClick={() => onUseMax(formatUnitsPlain(budgetRoom, vault.decimals))}
-            style={{ background: "none", border: "none", padding: 0, color: "var(--brass)", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>
+        <p className="ld-hint" style={{ margin: 0 }}>
+          You can spend about{" "}
+          <button type="button" className="ld-link" onClick={() => onUseMax(formatUnitsPlain(budgetRoom, vault.decimals))}>
             {formatTokenAmount(budgetRoom, vault.decimals)} {vault.symbol}
           </button>{" "}
-          more of {targetSymbol}
-          {capPct !== undefined && <> (its tier allows up to {capPct}% of the loan on its own)</>}.
-          Holdings share one limit, so riskier assets use it up faster. Selling frees it again.
+          more on {targetSymbol}.
         </p>
       )}
     </div>

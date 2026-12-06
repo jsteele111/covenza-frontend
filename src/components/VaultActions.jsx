@@ -27,6 +27,9 @@ import { ActionButton } from "./ActionButton.jsx";
  * Time comes from the latest block, not the browser clock: the contract
  * compares against block.timestamp, and on a local node that has been
  * fast-forwarded the two disagree by days.
+ *
+ * December 2026: plain words on screen: close (settle), end date (deadline),
+ * close by handing over assets (settle in kind), average market price (TWAP).
  */
 export function VaultActions({ vault, role, onDone }) {
   const { address } = useAccount();
@@ -61,13 +64,13 @@ export function VaultActions({ vault, role, onDone }) {
     !vault.isSettled && vault.depositPaid &&
     (beforeDeadline ? isBorrower : isLender || isBorrower);
 
-  const settleLabel = beforeDeadline ? "Repay & close loan" : "Settle loan";
+  const settleLabel = beforeDeadline ? "Repay and close the loan" : "Close the loan";
   const settleReason = vault.isSettled
-    ? "Already settled."
+    ? "This loan is already closed."
     : !vault.depositPaid
-    ? (beforeDeadline ? "The deposit has not been paid yet." : "The deposit was never paid — cancel instead.")
+    ? (beforeDeadline ? "The deposit hasn't been paid yet." : "The deposit was never paid, so cancel instead.")
     : beforeDeadline && !isBorrower
-    ? "Before the deadline only the borrower can close the loan."
+    ? "Before the end date, only the borrower can close the loan."
     : null;
 
   // --- In kind ---
@@ -81,9 +84,18 @@ export function VaultActions({ vault, role, onDone }) {
 
   return (
     <div style={cardStyle}>
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 12px" }}>
-        {vault.isSettled ? "Settled" : "Settlement"}
+      <p style={{ fontSize: 14, fontWeight: 600, color: "var(--parch)", margin: "0 0 6px" }}>
+        {vault.isSettled ? "Closed" : "Close the loan"}
       </p>
+      {!vault.isSettled && !canCancel && (
+        <p style={noteStyle}>
+          {beforeDeadline
+            ? isBorrower
+              ? "Closing sells anything the vault holds, repays the lender the loan plus interest so far, and returns the rest to you."
+              : "Before the end date only the borrower can close the loan. After it, you can close it yourself."
+            : "The end date has passed. Closing sells anything the vault holds near the average market price; the lender is repaid first and the rest goes to the borrower."}
+        </p>
+      )}
 
       {!vault.isSettled && !canCancel && (
         <SettleButton
@@ -99,11 +111,11 @@ export function VaultActions({ vault, role, onDone }) {
       {canCancel && (
         <>
           <p style={noteStyle}>
-            The deadline passed without the deposit being paid, so the loan never started. Cancelling
-            returns the principal to the lender. Anyone may call it.
+            The end date passed without the deposit being paid, so the loan never started. Cancelling
+            returns the money to the lender. Anyone can do it.
           </p>
           <ActionButton
-            label="Cancel and return principal"
+            label="Cancel and return the money"
             primary
             loading={cancelAction.isPending || cancelAction.isConfirming}
             onClick={() => cancelAction.call(vault.address, "cancel")}
@@ -150,7 +162,7 @@ function SettleButton({ vault, enabled, label, reason, action, account }) {
         disabled={!enabled || blocked || checking}
         disabledReason={
           reason ||
-          (checking ? "Checking with the contract…" : null) ||
+          (checking ? "Checking with the contracts…" : null) ||
           (blocked ? explainSettleRefusal(preflight.reason, vault) : null)
         }
         loading={action.isPending || action.isConfirming}
@@ -158,9 +170,9 @@ function SettleButton({ vault, enabled, label, reason, action, account }) {
       />
       {blocked && enabled && vault.heldAssetCount > 0 && (
         <p style={{ ...noteStyle, marginTop: 8 }}>
-          Settlement sells every held asset back at no worse than the TWAP less the tolerance, or
-          not at all. If a held asset cannot be sold — frozen by its issuer, or a pool too thin — the
-          loan can be settled in kind once that opens (shown below after the deadline).
+          Closing sells every held asset at no worse than the average market price less a small
+          tolerance, or not at all. If an asset can't be sold (frozen by its issuer, or too little
+          trading), the loan can be closed by handing it over once that opens (shown below after the end date).
         </p>
       )}
       <TxError action={action} />
@@ -182,27 +194,27 @@ function InKindPanel({ vault, now, isLender, inKindOpen, inKindOpenToAll, enable
   const reason = !inKindOpen
     ? `Opens ${when(vault.inKindFrom)} (in ${formatSpan(vault.inKindFrom - now)}).`
     : !isLender && !inKindOpenToAll
-    ? `The lender alone may use this until ${when(vault.inKindOpenToAnyoneFrom)}.`
+    ? `Only the lender can use this until ${when(vault.inKindOpenToAnyoneFrom)}.`
     : checking
-    ? "Checking with the contract…"
+    ? "Checking with the contracts…"
     : blocked
     ? (/everything sold/i.test(preflight.reason || "")
-        ? "Every held asset can be sold right now — use Settle loan instead."
+        ? "Every held asset can be sold right now, so close the loan normally instead."
         : explainTokenRefusal(preflight.reason) || preflight.reason)
     : null;
 
   return (
     <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--hairline)" }}>
-      <p style={{ fontSize: 12, color: "var(--parch)", margin: "0 0 6px", fontWeight: 600 }}>Settle in kind</p>
+      <p style={{ fontSize: 13, color: "var(--parch)", margin: "0 0 6px", fontWeight: 600 }}>Close by handing over assets</p>
       <p style={noteStyle}>
-        The last resort when a held asset cannot be sold. It sells what it can; the lender gets the cash
-        first, then each unsold asset at its TWAP value up to what is still owed, and the rest goes to
-        the borrower. It draws no insurance and works only if some asset genuinely cannot be sold.
-        It opens 7 days after grace ends, to the lender alone for the first{" "}
-        {Math.round(vault.inKindLenderPeriod / 86400)} days.
+        The last resort when a held asset can't be sold. It sells what it can; the lender gets the cash
+        first, then each unsold asset at its average market value up to what is still owed, and the rest
+        goes to the borrower. The protection reserve pays nothing, and it works only if some asset
+        genuinely can't be sold. It opens 7 days after the grace period ends, to the lender alone for
+        the first {Math.round(vault.inKindLenderPeriod / 86400)} days.
       </p>
       <ActionButton
-        label="Settle in kind"
+        label="Close by handing over assets"
         primary={enabled && !blocked && !checking}
         disabled={!enabled || blocked || checking}
         disabledReason={reason}
@@ -267,9 +279,9 @@ function Claims({ vault, wallet, onDone }) {
   return (
     <div>
       <p style={noteStyle}>
-        The token would not pay this wallet at settlement — a blacklisted address, or an asset frozen by
-        its issuer — so your share is held in the vault for you. It can be claimed once the token lets
-        it move; until then the claim is refused and nothing is lost.
+        The token wouldn't pay this wallet when the loan closed (a blocked address, or an asset frozen by
+        its issuer), so your share is held in the vault for you. You can claim it once the token lets it
+        move; until then the claim is refused and nothing is lost.
       </p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {all.map((c) => (
@@ -307,7 +319,7 @@ function TxError({ action }) {
     return <p style={errorStyle}>{raw}</p>;
   }
   if (action.reverted) {
-    return <p style={errorStyle}>The transaction was mined but reverted — nothing changed.</p>;
+    return <p style={errorStyle}>The transaction went through but was refused by the contracts. Nothing changed.</p>;
   }
   return null;
 }
@@ -317,16 +329,16 @@ function explainSettleRefusal(reason, vault) {
   const frozen = explainTokenRefusal(reason);
   if (frozen) {
     const opens = vault?.inKindFrom
-      ? ` If it stays that way, the loan can be settled in kind from ${new Date(vault.inKindFrom * 1000).toLocaleString()}.`
+      ? ` If it stays that way, the loan can be closed by handing over assets from ${new Date(vault.inKindFrom * 1000).toLocaleString()}.`
       : "";
     return frozen + opens;
   }
-  if (/Grace period: only lender or borrower/i.test(reason || "")) return "Only the lender or borrower may settle during grace.";
-  if (/Chain recovering from an outage/i.test(reason || "")) return "The chain had an outage; keepers wait out the recovery period.";
+  if (/Grace period: only lender or borrower/i.test(reason || "")) return "During the grace period only the lender or borrower can close the loan.";
+  if (/Chain recovering from an outage/i.test(reason || "")) return "The network had an outage; keepers wait out the recovery period.";
   if (/Received less than minimum|Too little received/i.test(reason || "")) {
-    return "A held asset cannot be sold within the TWAP tolerance right now.";
+    return "A held asset can't be sold near the average market price right now.";
   }
-  if (/Cannot close early at a loss/i.test(reason || "")) return "Closing early needs the vault to cover principal and interest; it does not right now.";
+  if (/Cannot close early at a loss/i.test(reason || "")) return "Closing early needs the vault to cover the loan plus interest; it doesn't right now.";
   return reason;
 }
 
