@@ -4,7 +4,7 @@ import { parseUnits, formatUnits } from "viem";
 import { IconChevronDown, IconCheck, IconX } from "@tabler/icons-react";
 import {
   PLAN, PLAN_CASH, PLAN_CHAIN_ID, PLAN_FACTORY_ABI, PLAN_LENS_ABI, PLAN_VAULT_ABI,
-  PLAN_TEST_TOKEN_ABI, PLAN_PRICE_ROUTER_ABI, planAsset,
+  PLAN_TEST_TOKEN_ABI, PLAN_PRICE_ROUTER_ABI, planAsset, etherscanAddress,
 } from "../../config/purchasePlan.js";
 import {
   usePlanOverview, usePlanNow, usePlanWallet, usePlansFor, planStanding, instalmentSchedule,
@@ -166,6 +166,22 @@ function StartPlan({ o, wallet, address, now, tx }) {
   const allOk = checks.length > 0 && checks.every((c) => c.ok === true);
   const short = quote && wallet.cash !== undefined && wallet.cash < quote.buyerPays;
   const needsApproval = quote && wallet.allowance !== undefined && wallet.allowance < quote.buyerPays;
+
+  // The button says what it will do, or why it can't yet, in the order the
+  // buyer can fix it (December 2026: a short balance used to leave it off
+  // with no word on the button itself).
+  const firstFail = checks.find((c) => c.ok !== true);
+  const startLabel =
+    tx.busy === "approveStart" ? "Approving…"
+    : tx.busy === "start" ? "Starting the plan…"
+    : !price ? "Enter a purchase price"
+    : !quote ? "Checking…"
+    : wallet.buyerEligible === false ? "Identity check needed first"
+    : refOut === undefined ? "Refresh test prices first"
+    : short ? "Get test tokens first"
+    : firstFail ? (firstFail.ok === undefined ? "Checking…" : "Can't start: see the checks above")
+    : needsApproval ? "Approve, then start the plan"
+    : "Start the plan";
 
   async function start() {
     if (needsApproval) {
@@ -336,7 +352,7 @@ function StartPlan({ o, wallet, address, now, tx }) {
           )}
 
           <button type="button" className="btn btn-primary" disabled={!allOk || short || minOut === undefined || Boolean(tx.busy)} onClick={start}>
-            {tx.busy === "approveStart" ? "Approving…" : tx.busy === "start" ? "Starting the plan…" : needsApproval ? "Approve, then start the plan" : "Start the plan"}
+            {startLabel}
           </button>
           {needsApproval && allOk && (
             <p className="ld-hint" style={{ margin: "-6px 0 0" }}>
@@ -352,22 +368,53 @@ function StartPlan({ o, wallet, address, now, tx }) {
 
 /* ---- Your plans --------------------------------------------------------- */
 
+/**
+ * December 2026: plans are numbered in the order they started (Plan 1 is the
+ * first), with the price and start date on the card's own line, and closed
+ * plans fold away under their own heading. A buyer with several plans once
+ * paid the wrong one: the cards showed only an address, side by side.
+ */
 function YourPlans({ mine, wallet, now, tx }) {
+  const count = mine.plans.length;
+  const numbered = mine.plans.map((p, i) => ({ ...p, number: count - i }));   // newest first
+  const open = numbered.filter((p) => p.view && Number(p.view.state) === 1);
+  const closed = numbered.filter((p) => p.view && Number(p.view.state) !== 1);
   return (
     <section className="ld-section" aria-labelledby="pp-mine">
       <SectionHead kicker="Yours" title={<span id="pp-mine">Your plans</span>} />
-      {mine.plans.length === 0 ? (
+      {count === 0 ? (
         <p className="ld-hint">{mine.isLoading ? "Loading…" : "None yet. A plan you start appears here."}</p>
       ) : (
-        <div className="ld-loans">
-          {mine.plans.map((p) => <BuyerPlan key={p.vault} p={p} wallet={wallet} now={now} tx={tx} />)}
-        </div>
+        <>
+          <p className="ld-subtitle">Open plans ({open.length})</p>
+          {open.length === 0 ? (
+            <p className="ld-hint" style={{ margin: 0 }}>None open right now.</p>
+          ) : (
+            <div className="ld-loans">
+              {open.map((p) => <BuyerPlan key={p.vault} p={p} wallet={wallet} now={now} tx={tx} />)}
+            </div>
+          )}
+          {closed.length > 0 && (
+            <details className="ld-direct">
+              <summary>
+                <span className="ld-direct-title">Closed plans ({closed.length})</span>
+                <span className="ld-direct-sub">Paid off, or sold after a missed payment</span>
+              </summary>
+              <div className="ld-direct-body">
+                <div className="ld-loans">
+                  {closed.map((p) => <BuyerPlan key={p.vault} p={p} wallet={wallet} now={now} tx={tx} />)}
+                </div>
+              </div>
+            </details>
+          )}
+        </>
       )}
     </section>
   );
 }
 
 function BuyerPlan({ p, wallet, now, tx }) {
+  const [confirm, setConfirm] = useState(null);   // "instalment" | "payOff" | null
   const v = p.view;
   if (!v) return null;
   const st = planStanding(v, now);
@@ -376,6 +423,7 @@ function BuyerPlan({ p, wallet, now, tx }) {
   const key = (k) => `${k}:${p.vault}`;
   const c = p.claimable;
   const late = active && now > Number(v.nextDue);
+  const title = `Plan ${p.number}`;
 
   // Each payment approves this plan for exactly what it will draw (a pay-off
   // carries a small margin for interest that runs by the second), then pays.
@@ -388,6 +436,7 @@ function BuyerPlan({ p, wallet, now, tx }) {
     await tx.run(key(kind), {
       address: p.vault, abi: PLAN_VAULT_ABI, functionName: kind === "payOff" ? "payOff" : "payInstalment",
     });
+    setConfirm(null);
   }
 
   const cannotPay = (amount) => wallet.cash !== undefined && wallet.cash < amount;
@@ -395,7 +444,10 @@ function BuyerPlan({ p, wallet, now, tx }) {
   return (
     <details className={`ld-loan pp-plan status-${st.tone}`} open={active || undefined}>
       <summary className="ld-loan-row">
-        <span data-label="Plan" className="mono">{p.vault.slice(0, 6)}…{p.vault.slice(-4)}</span>
+        <span data-label="Plan" className="pp-plan-name">
+          <strong>{title}</strong>
+          <span>{fmtCash(v.purchasePrice, 0)} of {a?.symbol} · started {when(v.startedAt)}</span>
+        </span>
         <span data-label="Held for you">{active ? fmtAsset(v.assetHeld, a) : "—"}</span>
         <span data-label="Paid">{Number(v.instalmentsPaid)} of {Number(v.instalmentCount)} instalments</span>
         <span data-label="Still owed">{active ? fmtCash(v.balance) : "—"}</span>
@@ -404,6 +456,7 @@ function BuyerPlan({ p, wallet, now, tx }) {
       </summary>
       <div className="ld-loan-body">
         <dl className="pp-facts">
+          <div><dt>Plan address</dt><dd><a className="pp-txlink mono" href={etherscanAddress(p.vault)} target="_blank" rel="noreferrer">{p.vault.slice(0, 6)}…{p.vault.slice(-4)}</a></dd></div>
           <div><dt>Purchase price</dt><dd>{fmtCash(v.purchasePrice)}</dd></div>
           <div><dt>Rate</dt><dd>{pct(v.aprBps)} a year</dd></div>
           <div><dt>Started</dt><dd>{when(v.startedAt)}</dd></div>
@@ -442,13 +495,30 @@ function BuyerPlan({ p, wallet, now, tx }) {
           <p className="pp-warn ok"><strong>Paid off.</strong> The {a?.symbol} was delivered to your wallet.</p>
         )}
 
-        {active && (
+        {active && confirm && (
+          <div className="pp-confirm">
+            <p>
+              {confirm === "payOff"
+                ? <>Pay off <strong>{title}</strong> ({fmtCash(v.purchasePrice, 0)} of {a?.symbol}, started {when(v.startedAt)}) in full: about <strong>{fmtCash(v.payOffTotal)}</strong>. The {fmtAsset(v.assetHeld, a)} is then delivered to your wallet and the plan closes. It can't be undone.</>
+                : <>Pay instalment {Number(v.nextNumber)} of <strong>{title}</strong> ({fmtCash(v.purchasePrice, 0)} of {a?.symbol}, started {when(v.startedAt)}): <strong>{fmtCash(v.nextTotal)}</strong>, straight to the lender.</>}
+              {" "}Two wallet confirmations: the approval, then the payment.
+            </p>
+            <div className="pp-confirm-btns">
+              <button type="button" className="btn btn-primary btn-auto" disabled={Boolean(tx.busy)} onClick={() => pay(confirm)}>
+                {tx.busy === key(confirm) ? "Paying…" : confirm === "payOff" ? `Confirm: pay off ${title}` : `Confirm: pay ${title}`}
+              </button>
+              <button type="button" className="btn btn-auto" disabled={Boolean(tx.busy)} onClick={() => setConfirm(null)}>Cancel</button>
+            </div>
+          </div>
+        )}
+
+        {active && !confirm && (
           <div className="pp-confirm-btns">
-            <button type="button" className="btn btn-primary btn-auto" disabled={Boolean(tx.busy) || cannotPay(v.nextTotal)} onClick={() => pay("instalment")}>
-              {tx.busy === key("instalment") ? "Paying…" : `Pay instalment ${Number(v.nextNumber)}: ${fmtCash(v.nextTotal)}`}
+            <button type="button" className="btn btn-primary btn-auto" disabled={Boolean(tx.busy) || cannotPay(v.nextTotal)} onClick={() => setConfirm("instalment")}>
+              {`Pay instalment ${Number(v.nextNumber)}: ${fmtCash(v.nextTotal)}…`}
             </button>
-            <button type="button" className="btn btn-auto" disabled={Boolean(tx.busy) || cannotPay(v.payOffTotal + PAYOFF_MARGIN)} onClick={() => pay("payOff")}>
-              {tx.busy === key("payOff") ? "Paying off…" : `Pay off now: ${fmtCash(v.payOffTotal)}`}
+            <button type="button" className="btn btn-auto" disabled={Boolean(tx.busy) || cannotPay(v.payOffTotal + PAYOFF_MARGIN)} onClick={() => setConfirm("payOff")}>
+              {`Pay off now: ${fmtCash(v.payOffTotal)}…`}
             </button>
             <InfoTip label="How paying works">
               Each payment takes two wallet confirmations: approving this plan to take exactly that amount, then

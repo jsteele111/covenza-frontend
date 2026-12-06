@@ -128,3 +128,9 @@
 .pp-warn strong { color: var(--parch); }
 .pp-warn.bad { border-color: rgba(207, 107, 93, 0.6); background: rgba(207, 107, 93, 0.08); }
 .pp-warn.ok { border-color: rgba(134, 173, 145, 0.5); background: rgba(134, 173, 145, 0.08); }
+
+/* Buy: each plan named, with its price and start date (December 2026) */
+.pp-plan-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-plan-name strong { font-size: 14.5px; color: var(--parch); }
+.pp-plan-name span { font-size: 12.5px; color: var(--parch-dim); }
+.pp-confirm strong { color: var(--parch); }
