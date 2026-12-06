@@ -1,0 +1,151 @@
+/*
+ * The Lend page, December 2026. See components/LenderTab.jsx and
+ * components/MandatePanel.jsx. Scoped under .ld; the same section rhythm as
+ * the Demo Homepage and the Dashboard.
+ */
+
+.ld { display: flex; flex-direction: column; gap: 44px; padding: 40px 0 16px; }
+
+/* Heading */
+.ld-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+.ld-kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass-hi); margin: 0; }
+.ld-title { font-family: var(--font-serif); font-optical-sizing: auto; font-weight: 500; font-size: clamp(30px, 4.2vw, 46px); line-height: 1.08; letter-spacing: -0.01em; margin: 0; color: var(--parch); }
+.ld-sub { font-size: 16.5px; line-height: 1.6; color: var(--parch-dim); margin: 0; max-width: 64ch; }
+
+/* Sections */
+.ld-section { display: flex; flex-direction: column; gap: 16px; }
+.ld-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.ld-section-kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brass-hi); margin: 0 0 6px; }
+.ld-section-title { font-family: var(--font-serif); font-weight: 500; font-size: clamp(24px, 3vw, 30px); line-height: 1.15; margin: 0; color: var(--parch); }
+.ld-subtitle { font-size: 17px; font-weight: 600; color: var(--parch); margin: 0; }
+
+/* Not yet able to lend */
+.ld-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; padding: 24px 28px; border-radius: var(--radius); border: 1px solid rgba(184, 146, 90, 0.45); background: linear-gradient(120deg, rgba(184, 146, 90, 0.12), var(--panel) 60%); }
+.ld-blocked-text { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* Your loans: a one-line book, then a row per open loan */
+.ld-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 20px; padding: 16px 22px; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); }
+.ld-strip-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ld-strip-label { font-size: 12.5px; color: var(--parch-dim); }
+.ld-strip-value { font-size: 15px; color: var(--parch); overflow-wrap: anywhere; }
+.ld-strip-value.good { color: var(--sage); font-weight: 600; }
+.ld-strip-value.bad { color: var(--brick); font-weight: 600; }
+
+/* Each loan is its own card, with a gap between them and a coloured edge on
+   the left for its status: green active, brass needs action, grey waiting. */
+.ld-loans { display: flex; flex-direction: column; gap: 10px; }
+.ld-loans-head, .ld-loan-row { display: grid; grid-template-columns: 1.1fr 1.2fr 0.9fr 1fr 1.5fr 20px; gap: 12px; align-items: center; padding: 12px 20px 12px 24px; }
+.ld-loans-head { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--parch-dim); padding-top: 0; padding-bottom: 2px; }
+.ld-loan { border: 1px solid var(--hairline); border-left: 4px solid var(--sage); border-radius: var(--radius-sm); background: var(--panel); overflow: hidden; }
+.ld-loan.status-act { border-left-color: var(--brass); background: linear-gradient(90deg, rgba(184, 146, 90, 0.08), var(--panel) 40%); }
+.ld-loan.status-wait { border-left-color: var(--parch-dim); }
+.ld-loan[open] { border-top-color: var(--border-input); border-right-color: var(--border-input); border-bottom-color: var(--border-input); }
+.ld-loan-row { cursor: pointer; list-style: none; font-size: 14px; color: var(--parch); min-height: 52px; }
+.ld-loan-row::-webkit-details-marker { display: none; }
+.ld-loan-row:hover { background: rgba(236, 231, 216, 0.03); }
+.ld-loan-chev { color: var(--parch-dim); transition: transform 160ms var(--ease); }
+.ld-loan[open] .ld-loan-chev { transform: rotate(180deg); }
+.ld-loan[open] .ld-loan-row { background: var(--panel-2); }
+.ld-loan-body { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px 20px; border-top: 1px solid var(--hairline); }
+.ld-chip { display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 500; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--hairline); white-space: nowrap; }
+.ld-chip.ok { color: var(--sage); border-color: rgba(134, 173, 145, 0.45); }
+.ld-chip.wait { color: var(--parch-dim); }
+.ld-chip.act { color: var(--brass-hi); border-color: rgba(201, 164, 107, 0.6); background: rgba(184, 146, 90, 0.12); }
+
+/* Make a lending offer: steps beside a live summary */
+.ld-offer { display: flex; flex-direction: column; gap: 28px; }
+.ld-offer-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ld-steps { display: flex; flex-direction: column; gap: 14px; }
+.ld-step { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 20px 22px; }
+.ld-step-title { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; color: var(--parch); margin: 0 0 14px; }
+.ld-step-n { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brass-glow); color: var(--brass-hi); font-family: var(--font-mono); font-size: 13px; flex-shrink: 0; }
+.ld-card { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 20px 22px; }
+
+/* Fields */
+.ld-row3 { display: flex; flex-wrap: wrap; gap: 12px; }
+.ld-row3 > .ld-field { flex: 1 1 160px; }
+.ld-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-bottom: 4px; }
+.ld-field-label { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--parch-dim); }
+.ld-field-label label { cursor: pointer; }
+.ld-hint { font-size: 13px; line-height: 1.6; color: var(--parch-dim); margin: 8px 0 4px; }
+.ld-hint strong { color: var(--parch); }
+.ld-hint.bad { color: var(--brick); }
+.ld-hint.good { color: var(--sage); }
+
+/* Segmented choices (currency, how long the offer stays open) */
+.ld-seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.ld-seg-btn { font: inherit; font-size: 13.5px; font-weight: 500; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--panel-2); color: var(--parch-dim); cursor: pointer; }
+.ld-seg-btn:hover { border-color: var(--border-input); color: var(--parch); }
+.ld-seg-btn.active { background: var(--brass); border-color: var(--brass); color: var(--ink); font-weight: 600; }
+
+/* Risk level cards */
+.ld-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ld-level { font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--panel-2); color: var(--parch); }
+.ld-level:hover { border-color: var(--border-input); }
+.ld-level-0 { border-top: 3px solid var(--sage); }
+.ld-level-1 { border-top: 3px solid var(--brass); }
+.ld-level-2 { border-top: 3px solid var(--brick); }
+.ld-level.active { border-color: var(--brass); background: rgba(184, 146, 90, 0.14); box-shadow: inset 0 0 0 1px var(--brass); }
+.ld-level-name { font-size: 15px; font-weight: 600; }
+.ld-level-line { font-size: 12.5px; color: var(--parch-dim); }
+
+/* Advanced pricing fold */
+.ld-advanced { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 12px; }
+.ld-advanced summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--brass-hi); min-height: 28px; display: flex; align-items: center; }
+.ld-advanced-body { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+/* The live summary */
+.ld-summary { position: sticky; top: calc(var(--header-h) + 16px); border: 1px solid rgba(184, 146, 90, 0.45); border-radius: var(--radius); background: linear-gradient(180deg, rgba(184, 146, 90, 0.10), var(--panel) 45%); padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
+.ld-summary-kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brass-hi); margin: 0; }
+.ld-summary-headline { font-family: var(--font-serif); font-size: 26px; font-weight: 500; color: var(--parch); margin: -8px 0 0; line-height: 1.2; overflow-wrap: anywhere; }
+.ld-summary-sub { font-size: 13.5px; color: var(--parch-dim); margin: -10px 0 0; }
+.ld-summary-block { border-top: 1px solid var(--hairline); padding-top: 14px; }
+.ld-summary-label { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--parch); margin: 0 0 8px; }
+.ld-sumline { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--parch-dim); padding: 3px 0; }
+.ld-sumline .mono { color: var(--parch); }
+.ld-sumline .em { color: var(--brass-hi); font-weight: 600; }
+.ld-sumline .warn { color: var(--brick); font-weight: 600; }
+
+/* Your live offers */
+.ld-live { display: flex; flex-direction: column; gap: 10px; }
+.ld-live-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ld-live-list { display: flex; flex-direction: column; gap: 8px; }
+.ld-live-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--panel); padding: 14px 18px; }
+.ld-live-main { font-size: 14.5px; font-weight: 600; color: var(--parch); margin: 0 0 4px; }
+.ld-live-sub { font-size: 13px; color: var(--parch-dim); margin: 0; line-height: 1.5; }
+.ld-cancel { font: inherit; font-size: 13px; font-weight: 500; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--brick); background: transparent; color: var(--brick); cursor: pointer; white-space: nowrap; }
+.ld-cancel:hover { background: rgba(207, 107, 93, 0.10); }
+.ld-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Lend to someone you know (folded) */
+.ld-direct { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 18px 22px; }
+.ld-direct summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.ld-direct-title { font-size: 16px; font-weight: 600; color: var(--parch); }
+.ld-direct-sub { font-size: 13.5px; color: var(--parch-dim); }
+.ld-direct-body { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 8px; }
+.ld-link { font: inherit; font-size: 13px; background: none; border: none; padding: 0; color: var(--brass-hi); text-decoration: underline; cursor: pointer; }
+.ld-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--parch-dim); margin: 6px 0 8px; }
+
+/* What you risk as a lender (never animated) */
+.ld-risk { border: 1px solid var(--hairline); border-left: 3px solid var(--brick); border-radius: var(--radius); background: var(--panel); padding: 20px 24px; }
+.ld-risk ul { margin: 10px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.ld-risk li { font-size: 13.5px; line-height: 1.6; color: var(--parch-dim); }
+
+@media (max-width: 960px) {
+  .ld-offer-grid { grid-template-columns: minmax(0, 1fr); }
+  .ld-summary { position: static; }
+  .ld-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
+}
+
+@media (max-width: 760px) {
+  .ld-loans-head { display: none; }
+  .ld-loan-row { grid-template-columns: 1fr 1fr; row-gap: 8px; }
+  .ld-loan-row > [data-label]::before { content: attr(data-label); display: block; font-size: 11.5px; color: var(--parch-dim); }
+  .ld-loan-chev { display: none; }
+}
+
+@media (max-width: 640px) {
+  .ld-levels { grid-template-columns: minmax(0, 1fr); }
+  .ld-live-card { flex-direction: column; align-items: flex-start; }
+  .ld-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

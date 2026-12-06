@@ -5,6 +5,7 @@ import { useWalletRole } from "./hooks/useWalletRole.js";
 import { VisitorLanding } from "./components/VisitorLanding.jsx";
 import { PartnerHome } from "./components/PartnerHome.jsx";
 import { ProductBar } from "./components/ProductBar.jsx";
+import { ContactButton } from "./components/ContactDialog.jsx";
 import { TestnetBar, SiteHeader, SiteFooter } from "./components/SiteChrome.jsx";
 import { RouteErrorBoundary } from "./components/RouteErrorBoundary.jsx";
 import { PublicDashboard } from "./components/PublicDashboard.jsx";
@@ -105,7 +106,9 @@ function Shell() {
                 <GuardedRoute
                   allowed={isConnected}
                   isLoading={isLoading}
-                  reason="Lending needs a connected wallet. Sanctions screening is checked on the page, which will guide you through it."
+                  title="Connect a wallet to lend"
+                  reason="Use Connect Wallet at the top right. Lending in the demo needs a test wallet with test tokens and an identity check. If you don't have one yet, request demo access and we'll set it up."
+                  offerAccess
                 >
                   <RouteErrorBoundary><LenderTab /></RouteErrorBoundary>
                 </GuardedRoute>
@@ -124,7 +127,9 @@ function Shell() {
                 <GuardedRoute
                   allowed={isConnected}
                   isLoading={isLoading}
-                  reason="Borrowing needs a connected wallet. Verification is the next step, and this page will guide you through it."
+                  title="Connect a wallet to borrow"
+                  reason="Use Connect Wallet at the top right. Borrowing in the demo needs a test wallet with test tokens and an identity check. If you don't have one yet, request demo access and we'll set it up."
+                  offerAccess
                 >
                   <RouteErrorBoundary><BorrowerTab /></RouteErrorBoundary>
                 </GuardedRoute>
@@ -210,7 +215,7 @@ function DeploymentHealthBanner() {
   );
 }
 
-function GuardedRoute({ allowed, isLoading, reason, children }) {
+function GuardedRoute({ allowed, isLoading, title, reason, offerAccess, children }) {
   // Roles arrive from chain reads, so on a cold load into a deep link they
   // are briefly empty. Redirecting on that transient state bounced anyone
   // who opened /lender directly — a refresh, a bookmark, a shared link —
@@ -225,17 +230,32 @@ function GuardedRoute({ allowed, isLoading, reason, children }) {
   // the link being broken — and before the landing page had working routes,
   // it dropped you somewhere offering no way forward.
   if (!allowed) {
+    // December 2026: for a partner without demo access this is the whole of
+    // the Lend or Borrow page, so it says what is needed and offers the way
+    // to get it, and the dashboard as the no-wallet alternative.
     return (
-      <div className="card" style={{ padding: "26px 28px" }}>
-        <p style={{ fontSize: 15, fontWeight: 600, color: "var(--parch)", margin: "0 0 8px" }}>
-          Connect a wallet to continue
+      <div className="card" style={{ padding: "32px 34px", margin: "40px auto 0", maxWidth: 720, textAlign: "center" }}>
+        <p className="serif" style={{ fontSize: 26, fontWeight: 500, color: "var(--parch)", margin: "0 0 10px" }}>
+          {title || "Connect a wallet to continue"}
         </p>
-        <p style={{ fontSize: 13, color: "var(--parch-dim)", margin: "0 0 14px", lineHeight: 1.6 }}>
+        <p style={{ fontSize: 14.5, color: "var(--parch-dim)", margin: "0 auto 20px", lineHeight: 1.6, maxWidth: "58ch" }}>
           {reason}
         </p>
-        <Link to="/dashboard" style={{ fontSize: 13, color: "var(--slate)", textDecoration: "none" }}>
-          Or view the protocol dashboard — no wallet required &rarr;
-        </Link>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
+          {offerAccess && (
+            <ContactButton
+              label="Request demo access"
+              buttonClassName="btn btn-primary btn-auto"
+              kicker="Demo access"
+              title="Request demo access"
+              text="Tell us which product you'd like to try. We'll set up a test wallet with test tokens and the identity check, and walk you through it."
+              subject="Covenza demo access"
+            />
+          )}
+          <Link to="/dashboard" className="btn btn-auto">
+            See the dashboard, no wallet needed
+          </Link>
+        </div>
       </div>
     );
   }

@@ -15,11 +15,14 @@ import { Link } from "react-router-dom";
 import { useVaultData } from "../hooks/useVaultData.js";
 import { useEligibility } from "../hooks/useEligibility.js";
 import { recommendedDeposit } from "../utils/deposit.js";
-import { formatTokenAmount, formatPercent } from "../utils/format.js";
+import { formatTokenAmount, formatPercent, shortAddress } from "../utils/format.js";
 import { VaultStatement } from "./VaultStatement.jsx";
 import { VaultActions } from "./VaultActions.jsx";
 import { KycGate } from "./KycGate.jsx";
 import { ActionButton } from "./ActionButton.jsx";
+import { InfoTip } from "./InfoTip.jsx";
+import { ContactButton } from "./ContactDialog.jsx";
+import "../lend.css";
 
 // Direct originations through this interface pass ZERO_ADDRESS as referrer.
 // A platform integrating Covenza as a lending backend would pass its own
@@ -80,6 +83,14 @@ function tryBigInt(value) {
  *   - Each vault card carries its actions. A lender whose borrower went quiet
  *     can settle, settle in kind, cancel an unfunded loan and claim a refused
  *     payout from here rather than from a script.
+ *
+ * December 2026 (partner review): laid out for a partner reading it for the
+ * first time. A heading; "your lending at a glance" and open loans once there
+ * are any; "Make a lending offer" (MandatePanel) as four steps with a live
+ * summary; "Lend to someone you know" (direct origination) folded away at the
+ * bottom; and the lender's own risk panel (BRD REG-4). Plain words on screen:
+ * lending offer (mandate), protection reserve (insurance pool), risk level
+ * (tier). Every check and contract call is unchanged.
  */
 export function LenderTab() {
   const { address, isConnected } = useAccount();
@@ -95,11 +106,6 @@ export function LenderTab() {
   const [durationValue, setDurationValue] = useState("7");
   const [shortMode, setShortMode] = useState(false);
   const [pendingAction, setPendingAction] = useState(null); // "approve" | "deploy" | null
-
-  // Mandates are the default because they are the general case: publish terms
-  // and let any qualifying borrower take them. Direct origination is the
-  // narrower one — it requires already knowing the counterparty's address.
-  const [mode, setMode] = useState("mandate"); // "mandate" | "direct"
 
   const publicClient = usePublicClient();
 
@@ -293,12 +299,12 @@ export function LenderTab() {
   }, [isSuccess]);
 
   if (!isConnected) {
-    return <EmptyState message="Connect the lender wallet to originate a vault." />;
+    return <EmptyState message="Connect the lender wallet to lend." />;
   }
 
   if (!registryReady) {
     return (
-      <EmptyState message="The asset registry and vault factory haven't been deployed on this network yet." />
+      <EmptyState message="The Trading Vault contracts aren't deployed on this network yet." />
     );
   }
 
@@ -317,27 +323,27 @@ export function LenderTab() {
     durationBigInt === undefined;
 
   const disabledReason = lenderBlocked
-    ? "This wallet is not eligible to lend — see above."
+    ? "This wallet needs an identity check before it can lend (see above)."
     : !selectedAsset
-    ? "No asset selected."
+    ? "Choose a currency."
     : !borrowerIsValidAddress
-    ? "Enter a valid borrower address."
+    ? "Enter the borrower's wallet address."
     : borrowerIsSelf
     ? "You cannot lend to your own wallet."
     : borrowerElig.eligible === undefined
-    ? "Checking the borrower's eligibility..."
+    ? "Checking the borrower's identity check..."
     : borrowerElig.eligible === false
-    ? "This address is not eligible to borrow."
+    ? "This wallet has not passed the identity check to borrow."
     : !aprValid
-    ? "Enter a valid annual rate greater than zero."
+    ? "Enter a rate above 0%."
     : depositBelowFloor
-    ? "Deposit is below the required floor for this risk tier and term."
+    ? "The deposit is below the minimum for this risk level and loan length."
     : parsedPrincipal === undefined
-    ? "Enter a valid principal amount."
+    ? "Enter the loan amount."
     : parsedDeposit === undefined
-    ? "Enter a valid deposit amount."
+    ? "Enter the deposit."
     : durationBigInt === undefined
-    ? "Enter a valid duration."
+    ? "Enter the loan length."
     : null;
 
   const busy = (isPending || isConfirming) && pendingAction !== null;
@@ -390,469 +396,455 @@ export function LenderTab() {
     }
   }
 
+  const currencyPicker = (
+    <div className="ld-field" style={{ marginBottom: 12 }}>
+      <span className="ld-field-label">Currency</span>
+      <AssetSwitcher assets={assets} chainId={chainId} value={selectedAsset} onChange={setSelectedAsset} />
+    </div>
+  );
 
   return (
-    <div>
-      <UnclaimedBanner address={address} />
-      <div style={{ marginBottom: 16 }}><HeldInsuranceClaim /></div>
-
-      {/* Open loans first: they have deadlines, and they are what a returning
-          lender most often came to look at. Closed loans are in History. */}
-      {openVaults.length > 0 && (
-        <div style={{ marginBottom: 24 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 10 }}>
-            <p style={{ fontSize: 14, fontWeight: 600, color: "var(--parch)", margin: 0 }}>
-              Open loans ({openVaults.length})
-            </p>
-            {closedCount > 0 && (
-              <Link to="/history" style={{ fontSize: 12.5 }}>
-                {closedCount} closed — loan history &rarr;
-              </Link>
-            )}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {[...openVaults].reverse().map((v) => (
-              <LenderVaultCard key={v.address} vaultAddress={v.address} onClosed={() => { refetchOpen(); refetchVaultList(); }} />
-            ))}
-          </div>
-        </div>
-      )}
-      {openVaults.length === 0 && closedCount > 0 && (
-        <p className="note" style={{ margin: "0 0 16px" }}>
-          No open loans. Your {closedCount} closed loan{closedCount === 1 ? " is" : "s are"} in{" "}
-          <Link to="/history">loan history</Link>.
+    <div className="ld">
+      <header className="ld-head">
+        <p className="ld-kicker">Trading Vault · Lend</p>
+        <h1 className="ld-title">Lend on the Trading Vault</h1>
+        <p className="ld-sub">
+          Offer a loan on your own terms. Your money stays in your wallet until a borrower takes the
+          offer, and every borrower has passed an identity check.
         </p>
-      )}
+      </header>
+
+      <UnclaimedBanner address={address} />
+      <HeldInsuranceClaim />
 
       {lenderBlocked && (
-        <div style={{ marginBottom: 16 }}>
-          <KycGate address={address} role="lender" onEligible={lenderElig.refetch} />
-        </div>
+        <section className="ld-blocked" aria-labelledby="ld-blocked-title">
+          <div className="ld-blocked-text">
+            <h2 id="ld-blocked-title" className="ld-subtitle">This wallet needs an identity check to lend</h2>
+            <p className="note" style={{ fontSize: 14, margin: 0 }}>
+              Every lender and borrower must pass one; the contracts enforce it. In the demo we set this
+              up for you. If you already have a check from a recognised provider, present it below.
+            </p>
+          </div>
+          <ContactButton
+            label="Request demo access"
+            buttonClassName="btn btn-primary btn-auto"
+            kicker="Demo access"
+            title="Request demo access"
+            text="Tell us which product you'd like to try. We'll set up a test wallet with test tokens and the identity check, and walk you through it."
+            subject="Covenza demo access"
+          />
+        </section>
       )}
+      {lenderBlocked && <KycGate address={address} role="lender" onEligible={lenderElig.refetch} />}
 
       {!lenderBlocked && (
-      <>
-      <div style={{ display: "inline-flex", background: "var(--panel)", border: "1px solid var(--hairline)", borderRadius: 8, padding: 3, marginBottom: 16 }}>
-        {[
-          ["mandate", "Publish terms"],
-          ["direct", "Originate directly"],
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setMode(key)}
-            style={{
-              border: "none", borderRadius: 6, padding: "7px 16px", fontSize: 12, cursor: "pointer",
-              background: mode === key ? "var(--brass)" : "transparent",
-              color: mode === key ? "#1C1C1A" : "var(--parch-dim)",
-              fontWeight: mode === key ? 600 : 400,
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ marginBottom: 12 }}>
-        <Field label="Asset">
-          <AssetSwitcher assets={assets} chainId={chainId} value={selectedAsset} onChange={setSelectedAsset} />
-        </Field>
-      </div>
-
-      {mode === "mandate" ? (
-        <MandatePanel
-          selectedAsset={selectedAsset}
-          selectedSymbol={selectedSymbol}
-          decimals={decimals}
-        />
-      ) : (
-      <div style={cardStyle}>
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 16px" }}>
-          Originate a vault for a borrower you already know. Terms are fixed here rather
-          than priced off a surface, and the borrower cannot take them without your
-          transaction.
-        </p>
-
-        <Field label="Borrower address">
-          <input
-            value={borrower}
-            onChange={(e) => setBorrower(e.target.value)}
-            placeholder="0x..."
-            className="input"
-          />
-        </Field>
-        {borrowerIsValidAddress && (
-          <p style={{
-            fontSize: 12,
-            color: borrowerIsSelf || borrowerElig.eligible === false ? "var(--brick)" : borrowerElig.eligible ? "var(--sage)" : "var(--parch-dim)",
-            margin: "-8px 0 12px",
-          }}>
-            {borrowerIsSelf
-              ? "That is your own wallet — the factory refuses a loan to yourself."
-              : borrowerElig.eligible === undefined
-              ? "Checking eligibility..."
-              : borrowerElig.eligible
-              ? `Eligible to borrow until ${new Date(borrowerElig.validUntil * 1000).toLocaleDateString()}`
-              : borrowerElig.reason || "Not eligible to borrow"}
-          </p>
-        )}
-
-        <Row2>
-          <Field label={`Principal (${selectedSymbol || "—"})`}>
-            <input value={principal} onChange={(e) => setPrincipal(e.target.value)} className="input" placeholder="0.0" />
-          </Field>
-          <Field label={`Deposit required (${selectedSymbol || "—"})`}>
-            <input value={depositRequired} onChange={(e) => setDepositRequired(e.target.value)} className="input" placeholder="0.0" />
-          </Field>
-        </Row2>
-
-        {depositHint && (
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-8px 0 12px" }}>
-            Deposit model recommends {formatPercent(depositHint.pct95)} (95%) / {formatPercent(depositHint.pct99)} (99%)
-            of principal for {durationDays}d in {selectedSymbol}.{" "}
-            {parsedPrincipal !== undefined && (
-              <>
-                <button type="button" onClick={() => applyRecommended(depositHint.pct95)} style={linkButtonStyle}>
-                  Use 95%
-                </button>{" "}
-                <button type="button" onClick={() => applyRecommended(depositHint.pct99)} style={linkButtonStyle}>
-                  Use 99%
-                </button>
-              </>
-            )}
-          </p>
-        )}
-
-        <Row2>
-          <Field label="Interest rate (% per year)">
-            <input value={feeRatePercent} onChange={(e) => setFeeRatePercent(e.target.value)} className="input" />
-          </Field>
-          <Field label={shortMode ? "Duration (seconds)" : "Duration (days)"}>
-            <input value={durationValue} onChange={(e) => setDurationValue(e.target.value)} className="input" />
-          </Field>
-        </Row2>
-
-        <Field label="Risk ceiling — what the borrower may swap into">
-          <div style={{ display: "inline-flex", background: "var(--ink)", border: "1px solid var(--hairline)", borderRadius: 8, padding: 3 }}>
-            {[0, 1, 2].map((t) => {
-              const active = maxTier === t;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setMaxTier(t)}
-                  style={{
-                    border: "none", borderRadius: 6, padding: "6px 14px", fontSize: 12, cursor: "pointer",
-                    background: active ? "var(--brass)" : "transparent",
-                    color: active ? "#1C1C1A" : "var(--parch-dim)",
-                    fontWeight: active ? 600 : 400,
-                  }}
-                >
-                  {TIER_LABELS[t]}
-                </button>
-              );
-            })}
+        <section className="ld-section" aria-labelledby="ld-offer-title">
+          <div className="ld-section-head">
+            <div>
+              <p className="ld-section-kicker">For any verified borrower</p>
+              <h2 id="ld-offer-title" className="ld-section-title">Make a lending offer</h2>
+            </div>
           </div>
-        </Field>
+          <MandatePanel
+            selectedAsset={selectedAsset}
+            selectedSymbol={selectedSymbol}
+            decimals={decimals}
+            currencyPicker={currencyPicker}
+          />
+        </section>
+      )}
 
-        {/* The deposit floor is the actual risk control, so it is shown as a
-            live figure rather than left to be discovered on a revert. Moving a
-            30-day WETH loan from a 20% to a 30% deposit changes expected loss
-            by a factor of six — no interest rate does that. */}
-        {minDeposit !== undefined && minDeposit > 0n && (
-          <p style={{
-            fontSize: 12,
-            color: depositBelowFloor ? "var(--brick)" : "var(--parch-dim)",
-            margin: "-4px 0 12px",
-            lineHeight: 1.5,
-          }}>
-            Minimum deposit for this tier and term:{" "}
-            <strong>{formatTokenAmount(minDeposit, decimals)} {selectedSymbol}</strong>
-            {parsedPrincipal !== undefined && parsedPrincipal > 0n && (
-              <> ({(Number(minDeposit * 10000n / parsedPrincipal) / 100).toFixed(1)}% of principal)</>
+      {/* December 2026: the offer comes first (it is what the page is for);
+          a lender's loans follow as a compact list, with any that need action
+          at the top. Closed loans are in History. */}
+      <LenderLoans
+        allVaults={allVaults}
+        openVaults={openVaults}
+        closedCount={closedCount}
+        onClosed={() => { refetchOpen(); refetchVaultList(); }}
+      />
+
+      {!lenderBlocked && (
+        <details className="ld-direct">
+          <summary>
+            <span className="ld-direct-title">Lend to someone you know</span>
+            <span className="ld-direct-sub">Fixed terms for one named borrower, who can only take them once you send them.</span>
+          </summary>
+          <div className="ld-direct-body">
+            {currencyPicker}
+
+            <div className="ld-row3">
+              <div className="ld-field" style={{ flex: 2 }}>
+                <label className="ld-field-label" htmlFor="ld-borrower">Borrower's wallet address</label>
+                <input
+                  id="ld-borrower"
+                  value={borrower}
+                  onChange={(e) => setBorrower(e.target.value)}
+                  placeholder="0x..."
+                  className="input"
+                />
+              </div>
+            </div>
+            {borrowerIsValidAddress && (
+              <p className={`ld-hint${borrowerIsSelf || borrowerElig.eligible === false ? " bad" : borrowerElig.eligible ? " good" : ""}`}>
+                {borrowerIsSelf
+                  ? "That is your own wallet. The contracts refuse a loan to yourself."
+                  : borrowerElig.eligible === undefined
+                  ? "Checking their identity check..."
+                  : borrowerElig.eligible
+                  ? `Identity check passed, valid until ${new Date(borrowerElig.validUntil * 1000).toLocaleDateString()}`
+                  : borrowerElig.reason || "This wallet has not passed the identity check to borrow."}
+              </p>
             )}
-            {depositBelowFloor && <> — the deposit entered is below this and will be rejected.</>}
-            {tierCfg && tierCfg[0] > 0n && (
-              <> Assumes {Number(tierCfg[0]) / 100}% annualised volatility; the floor rises with
-              the square root of term.</>
+
+            <div className="ld-row3">
+              <div className="ld-field">
+                <label className="ld-field-label" htmlFor="ld-principal">Loan amount ({selectedSymbol || "—"})</label>
+                <input id="ld-principal" value={principal} onChange={(e) => setPrincipal(e.target.value)} className="input" placeholder="0.0" inputMode="decimal" />
+              </div>
+              <div className="ld-field">
+                <label className="ld-field-label" htmlFor="ld-deposit">Deposit they put down ({selectedSymbol || "—"})</label>
+                <input id="ld-deposit" value={depositRequired} onChange={(e) => setDepositRequired(e.target.value)} className="input" placeholder="0.0" inputMode="decimal" />
+              </div>
+            </div>
+
+            {depositHint && (
+              <p className="ld-hint">
+                Suggested deposit for {durationDays} days in {selectedSymbol}: {formatPercent(depositHint.pct95)} or, more
+                cautiously, {formatPercent(depositHint.pct99)} of the loan.{" "}
+                <InfoTip label="The suggested deposit">
+                  From Covenza's deposit model: the deposit that would cover the loss on the riskiest
+                  approved assets over this length in 95% (or 99%) of past market moves. A suggestion
+                  only; the contracts enforce their own minimum, shown below.
+                </InfoTip>{" "}
+                {parsedPrincipal !== undefined && (
+                  <>
+                    <button type="button" onClick={() => applyRecommended(depositHint.pct95)} className="ld-link">
+                      Use {formatPercent(depositHint.pct95)}
+                    </button>{" · "}
+                    <button type="button" onClick={() => applyRecommended(depositHint.pct99)} className="ld-link">
+                      Use {formatPercent(depositHint.pct99)}
+                    </button>
+                  </>
+                )}
+              </p>
             )}
-          </p>
-        )}
 
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-8px 0 12px" }}>
-          The rate is <strong>annual</strong>, and interest accrues on time actually
-          elapsed — a borrower who closes early owes less.
-          {fullTermFee !== undefined && fullTermFee > 0n && (
-            <> Held to the deadline this loan earns {formatTokenAmount(fullTermFee, decimals)}{" "}
-            {selectedSymbol}, which is the maximum.</>
-          )}
-          {insuranceSkim !== undefined && insuranceSkim > 0n && (
-            <> An insurance skim of {formatTokenAmount(insuranceSkim, decimals)} {selectedSymbol} is
-            pulled from you at origination, priced on the full term so the pool is funded for
-            maximum exposure before any loss can occur.</>
-          )}
-        </p>
+            <div className="ld-row3">
+              <div className="ld-field">
+                <label className="ld-field-label" htmlFor="ld-rate">Rate (% a year)</label>
+                <input id="ld-rate" value={feeRatePercent} onChange={(e) => setFeeRatePercent(e.target.value)} className="input" inputMode="decimal" />
+              </div>
+              <div className="ld-field">
+                <label className="ld-field-label" htmlFor="ld-length">{shortMode ? "Loan length (seconds)" : "Loan length (days)"}</label>
+                <input id="ld-length" value={durationValue} onChange={(e) => setDurationValue(e.target.value)} className="input" inputMode="numeric" />
+              </div>
+            </div>
 
-        {/* What the insurance does NOT cover, stated before origination rather
-            than discovered at settlement.
+            <div className="ld-field" style={{ marginBottom: 12 }}>
+              <span className="ld-field-label">What the borrower may buy</span>
+              <div className="ld-seg" role="group" aria-label="What the borrower may buy">
+                {[0, 1, 2].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className={`ld-seg-btn${maxTier === t ? " active" : ""}`}
+                    aria-pressed={maxTier === t}
+                    onClick={() => setMaxTier(t)}
+                  >
+                    {TIER_LABELS[t]}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-            One configured number currently does two unrelated jobs: it rations
-            the pool when many lenders claim at once, AND it caps how much any
-            single lender is protected for at all. The second is the one a
-            lender needs to know, and nothing on screen said it. A lender
-            reading "insurance pool" reasonably assumes it covers the loss;
-            beyond this fraction of principal, it does not. */}
-        {drawCapBps != null && (
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-4px 0 12px", lineHeight: 1.5 }}>
-            <strong>What the pool covers.</strong> After the borrower's deposit is
-            exhausted, the pool pays the lesser of{" "}
-            <strong>{Number(drawCapBps) / 100}% of principal</strong>
-            {maxDrawShareBps != null && (
-              <> and <strong>{Number(maxDrawShareBps) / 100}% of the pool's {selectedSymbol} reserve</strong></>
+            {/* The deposit floor is the actual risk control, so it is shown as a
+                live figure rather than left to be discovered on a revert. */}
+            {minDeposit !== undefined && minDeposit > 0n && (
+              <p className={`ld-hint${depositBelowFloor ? " bad" : ""}`}>
+                Minimum deposit for this risk level and length:{" "}
+                <strong>{formatTokenAmount(minDeposit, decimals)} {selectedSymbol}</strong>
+                {parsedPrincipal !== undefined && parsedPrincipal > 0n && (
+                  <> ({(Number(minDeposit * 10000n / parsedPrincipal) / 100).toFixed(1)}% of the loan)</>
+                )}
+                {depositBelowFloor && <>. The deposit entered is below this and would be refused.</>}
+                {tierCfg && tierCfg[0] > 0n && (
+                  <>
+                    {" "}
+                    <InfoTip label="How the minimum is set">
+                      It assumes {Number(tierCfg[0]) / 100}% yearly price volatility for this risk level, and
+                      rises with the square root of the loan's length.
+                    </InfoTip>
+                  </>
+                )}
+              </p>
             )}
-            {reserve != null && decimals !== undefined && (
-              <> (currently {formatTokenAmount(reserve, decimals)} {selectedSymbol}
+
+            <p className="ld-hint">
+              Interest accrues only for the time the loan is open, so a borrower who closes early owes less.
+              {fullTermFee !== undefined && fullTermFee > 0n && (
+                <> Held to the end date this loan earns you {formatTokenAmount(fullTermFee, decimals)} {selectedSymbol}, the most it can.</>
+              )}
+              {insuranceSkim !== undefined && insuranceSkim > 0n && (
+                <> A reserve contribution of {formatTokenAmount(insuranceSkim, decimals)} {selectedSymbol} is taken from you
+                when the loan opens, priced on the full length.</>
+              )}
+            </p>
+
+            {/* What the reserve does NOT cover, stated before the loan rather
+                than discovered at closing. */}
+            {drawCapBps != null && (
+              <p className="ld-hint">
+                <strong>What the protection reserve covers.</strong> After the borrower's deposit, it pays the
+                lesser of <strong>{Number(drawCapBps) / 100}% of the loan</strong>
                 {maxDrawShareBps != null && (
-                  <>, so at most {formatTokenAmount((reserve * maxDrawShareBps) / 10000n, decimals)} {selectedSymbol}</>
-                )})</>
+                  <> and <strong>{Number(maxDrawShareBps) / 100}% of the {selectedSymbol} reserve</strong></>
+                )}
+                {reserve != null && decimals !== undefined && (
+                  <> (now {formatTokenAmount(reserve, decimals)} {selectedSymbol}
+                    {maxDrawShareBps != null && (
+                      <>, so at most {formatTokenAmount((reserve * maxDrawShareBps) / 10000n, decimals)} {selectedSymbol}</>
+                    )})</>
+                )}
+                . A larger loss is yours.
+              </p>
             )}
-            . A larger loss is yours. Both limits apply to every settlement however full the
-            pool is, so they bound your protection rather than merely rationing a depleted
-            reserve — and on a small pool the reserve share is the one that binds.
-          </p>
-        )}
 
-        {/* Time-weighting interest shrinks the buffer that absorbs a loss before
-            the deposit is touched. On a very short loan that buffer is close to
-            nothing, which is a real change in risk and belongs on screen rather
-            than in a comment. */}
-        {fullTermFee !== undefined && parsedPrincipal !== undefined && parsedPrincipal > 0n &&
-         fullTermFee * 200n < parsedPrincipal && (
-          <p style={{ fontSize: 12, color: "var(--brick)", margin: "-8px 0 12px", lineHeight: 1.5 }}>
-            Short term relative to the rate: total interest is under 0.5% of principal, so it
-            absorbs very little loss before the borrower's deposit is drawn on. Consider a larger
-            deposit for loans this brief.
-          </p>
-        )}
+            {/* Time-weighting interest shrinks the buffer that absorbs a loss
+                before the deposit is touched; on a very short loan it is close
+                to nothing. */}
+            {fullTermFee !== undefined && parsedPrincipal !== undefined && parsedPrincipal > 0n &&
+             fullTermFee * 200n < parsedPrincipal && (
+              <p className="ld-hint bad">
+                A short loan at this rate earns under 0.5% of the loan in interest, so almost nothing absorbs a
+                loss before the deposit does. Consider asking for a larger deposit.
+              </p>
+            )}
 
-        {protocolFee !== undefined && protocolFee > 0n && (
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "-8px 0 12px" }}>
-            The borrower additionally pays a {formatTokenAmount(protocolFee, decimals)} {selectedSymbol} protocol
-            fee at settlement, on top of your fee — your return is unaffected by it. It is taken only from
-            the borrower's residual once you have been paid in full, so a loss yields no protocol fee at all.
-          </p>
-        )}
+            {protocolFee !== undefined && protocolFee > 0n && (
+              <p className="ld-hint">
+                The borrower also pays a {formatTokenAmount(protocolFee, decimals)} {selectedSymbol} protocol fee when
+                the loan closes. It does not reduce your return: it is taken only from what is left for the
+                borrower once you are paid in full.
+              </p>
+            )}
 
-        <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, marginBottom: 16, fontSize: 12, color: "var(--parch-dim)" }}>
-          <input type="checkbox" checked={shortMode} onChange={(e) => setShortMode(e.target.checked)} />
-          Test mode — treat duration as seconds, not days (for testing settlement quickly)
-        </label>
+            <label className="ld-check">
+              <input type="checkbox" checked={shortMode} onChange={(e) => setShortMode(e.target.checked)} />
+              Test mode: count the loan length in seconds, not days (to try closing quickly)
+            </label>
 
-        <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-          {needsApproval ? (
-            <ActionButton
-              label={`Approve ${selectedSymbol}`}
-              primary={!disabled}
-              disabled={disabled}
-              disabledReason={disabledReason}
-              loading={busy && pendingAction === "approve"}
-              onClick={approve}
-            />
-          ) : (
-            <ActionButton
-              label="Originate vault"
-              primary={!disabled}
-              disabled={disabled}
-              disabledReason={disabledReason}
-              loading={busy && pendingAction === "deploy"}
-              onClick={originate}
-            />
-          )}
-        </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 6, maxWidth: 360 }}>
+              {needsApproval ? (
+                <ActionButton
+                  label={`Approve ${selectedSymbol}`}
+                  primary={!disabled}
+                  disabled={disabled}
+                  disabledReason={disabledReason}
+                  loading={busy && pendingAction === "approve"}
+                  onClick={approve}
+                />
+              ) : (
+                <ActionButton
+                  label="Open the loan"
+                  primary={!disabled}
+                  disabled={disabled}
+                  disabledReason={disabledReason}
+                  loading={busy && pendingAction === "deploy"}
+                  onClick={originate}
+                />
+              )}
+            </div>
 
-        {error && (
-          <p style={{ fontSize: 12, color: "var(--brick)", marginTop: 12 }}>
-            {error.shortMessage || error.message}
-          </p>
-        )}
-        {reverted && !error && (
-          <p style={{ fontSize: 12, color: "var(--brick)", marginTop: 12 }}>
-            The transaction was mined but reverted — nothing moved.
-          </p>
-        )}
-      </div>
-      )}
-      </>
+            {error && <p className="ld-hint bad" style={{ marginTop: 12 }}>{error.shortMessage || error.message}</p>}
+            {reverted && !error && (
+              <p className="ld-hint bad" style={{ marginTop: 12 }}>
+                The transaction went through but was refused by the contracts. Nothing moved.
+              </p>
+            )}
+          </div>
+        </details>
       )}
 
-      {/* The book summarises every loan, open and closed — totals, interest,
-          any shortfall — so it stays here; the individual closed loans do not. */}
-      <LenderBook vaults={allVaults} />
+      <LenderRisks drawCapBps={drawCapBps} />
     </div>
   );
 }
 
 /**
- * The lender's book, per asset.
- *
- * Shortfall is given its own line whether or not it is zero. A dashboard that
- * only shows a loss column once there is a loss teaches the reader that the
- * absence of the column means safety, when it may only mean the reader has
- * not looked. Zero stated plainly is the useful version.
+ * The lender's own risk disclosure (BRD REG-4), with the live cap. Never
+ * animated.
  */
-function LenderBook({ vaults }) {
-  const { book } = useLenderBook(vaults);
-  if (!book || book.length === 0) return null;
+function LenderRisks({ drawCapBps }) {
+  const cap = drawCapBps != null ? `${Number(drawCapBps) / 100}%` : "a capped share";
+  return (
+    <section className="ld-risk" aria-labelledby="ld-risk-title">
+      <h2 id="ld-risk-title" className="ld-subtitle">What you risk as a lender</h2>
+      <ul>
+        <li>You are protected first by the borrower's deposit, then by the protection reserve, up to {cap} of the loan.</li>
+        <li>The reserve is also limited by its own size, and does not cover interest.</li>
+        <li>Any loss beyond both is yours. Nothing is liquidated mid-term, so a loss is only counted when the loan closes.</li>
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * "Your loans": a one-line summary of the lender's book, then each open loan
+ * as a row that opens to its full statement and actions. Loans that need the
+ * lender's attention (past their end date, or still waiting for the borrower's
+ * deposit) are listed first.
+ */
+function LenderLoans({ allVaults, openVaults, closedCount, onClosed }) {
+  const { book } = useLenderBook(allVaults);
+  const hasBook = book && book.length > 0;
+  if (!hasBook && openVaults.length === 0 && closedCount === 0) return null;
 
   return (
-    <div style={{ marginTop: 20 }}>
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 10px" }}>Your book</p>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {book.map((row) => (
-          <div key={row.symbol} style={cardStyle}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
-              <span className="mono" style={{ fontSize: 13, color: "var(--parch)" }}>{row.symbol}</span>
-              <span style={{ fontSize: 11, color: "var(--parch-dim)" }}>
-                {row.activeCount} active · {row.settledCount} settled
-              </span>
-            </div>
-
-            <BookRow
-              label="Outstanding principal"
-              value={`${formatTokenAmount(row.outstanding, row.decimals)} ${row.symbol}`}
-            />
-            <BookRow
-              label="Interest accruing on open loans"
-              value={`${formatTokenAmount(row.accruing, row.decimals)} ${row.symbol}`}
-            />
-            <BookRow
-              label="Interest realised on closed loans"
-              value={`${formatTokenAmount(row.interestEarned, row.decimals)} ${row.symbol}`}
-              emphasis
-            />
-            <BookRow
-              label="Drawn from the insurance pool"
-              value={`${formatTokenAmount(row.insuranceDrawn, row.decimals)} ${row.symbol}`}
-            />
-            <BookRow
-              label="Shortfall against what you were owed"
-              value={`${formatTokenAmount(row.shortfall, row.decimals)} ${row.symbol}`}
-              alert={row.shortfall > 0n}
-            />
-
-            {row.inKindCount > 0 && (
-              <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "8px 0 0", lineHeight: 1.5 }}>
-                {row.inKindCount} loan{row.inKindCount > 1 ? "s were" : " was"} settled in kind and{" "}
-                {row.inKindCount > 1 ? "are" : "is"} not counted above: you received assets the vault could
-                not sell, which the cash figures do not measure.
-              </p>
-            )}
-
-            {row.shortfall === 0n && row.settledCount > row.inKindCount && (
-              <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "8px 0 0", lineHeight: 1.5 }}>
-                Every closed loan returned your principal and interest in full — losses were
-                absorbed by borrower deposits before reaching you.
-              </p>
-            )}
-          </div>
-        ))}
+    <section className="ld-section" aria-labelledby="ld-loans-title">
+      <div className="ld-section-head">
+        <h2 id="ld-loans-title" className="ld-section-title">Your loans</h2>
+        {closedCount > 0 && (
+          <Link to="/history" style={{ fontSize: 13.5 }}>
+            {closedCount} closed: loan history &rarr;
+          </Link>
+        )}
       </div>
-    </div>
+
+      {hasBook && book.map((row) => <BookStrip key={row.symbol} row={row} />)}
+
+      {openVaults.length > 0 ? (
+        <div className="ld-loans">
+          <div className="ld-loans-head" aria-hidden="true">
+            <span>Borrower</span><span>Loan</span><span>Rate</span><span>Ends</span><span>Status</span><span />
+          </div>
+          <LoanRows vaults={openVaults} onClosed={onClosed} />
+        </div>
+      ) : (
+        <p className="note" style={{ margin: 0, fontSize: 13.5 }}>No open loans right now.</p>
+      )}
+    </section>
   );
 }
 
-function BookRow({ label, value, emphasis, alert }) {
+/**
+ * The book for one currency, in one line. Shortfall is always shown, zero
+ * included: a summary that only shows a loss once there is one teaches the
+ * reader that its absence means safety, when it may only mean they have not
+ * looked.
+ */
+function BookStrip({ row }) {
+  const f = (v) => `${formatTokenAmount(v, row.decimals)} ${row.symbol}`;
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "3px 0" }}>
-      <span style={{ fontSize: 12, color: "var(--parch-dim)" }}>{label}</span>
-      <span className="mono" style={{
-        fontSize: 12,
-        color: alert ? "var(--brick)" : emphasis ? "var(--sage)" : "var(--parch)",
-        fontWeight: emphasis || alert ? 600 : 400,
-      }}>{value}</span>
+    <div className="ld-strip">
+      <StripItem label="Out on loan" value={f(row.outstanding)} />
+      <StripItem label="Interest building" value={f(row.accruing)} />
+      <StripItem label="Interest earned" value={f(row.interestEarned)} tone="good" />
+      <StripItem label="Paid by the reserve" value={f(row.insuranceDrawn)} />
+      <StripItem label="Shortfall" value={f(row.shortfall)} tone={row.shortfall > 0n ? "bad" : undefined} />
+      {(row.inKindCount > 0) && (
+        <p className="ld-hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
+          {row.inKindCount} loan{row.inKindCount > 1 ? "s were" : " was"} closed by handing you assets the vault could
+          not sell; they are not counted in these cash figures.
+        </p>
+      )}
     </div>
   );
 }
 
-function LenderVaultCard({ vaultAddress, onClosed }) {
+function StripItem({ label, value, tone }) {
+  return (
+    <div className="ld-strip-item">
+      <span className="ld-strip-label">{label}</span>
+      <span className={`ld-strip-value mono${tone ? ` ${tone}` : ""}`}>{value}</span>
+    </div>
+  );
+}
+
+/** Each open loan as one row; loans needing attention first. */
+function LoanRows({ vaults, onClosed }) {
+  // Rows read their own data, so ordering by attention happens through a
+  // shared map the rows report into.
+  const [attention, setAttention] = useState({});
+  const report = (addr, needs) =>
+    setAttention((m) => (m[addr] === needs ? m : { ...m, [addr]: needs }));
+  const ordered = [...vaults].reverse().sort(
+    (a, b) => Number(Boolean(attention[b.address])) - Number(Boolean(attention[a.address]))
+  );
+  return ordered.map((v) => (
+    <LoanRow key={v.address} vaultAddress={v.address} onClosed={onClosed} report={report} />
+  ));
+}
+
+function LoanRow({ vaultAddress, onClosed, report }) {
   const { vault, refetch } = useVaultData(vaultAddress);
+  const awaitingDeposit = vault && vault.depositPaid === false;
+  const pastEnd = vault && vault.isExpired;
+  const needs = Boolean(awaitingDeposit || pastEnd);
+  useEffect(() => { if (vault) report(vaultAddress, needs); }, [vault ? needs : undefined]);
   if (!vault) return null;
+
+  const deadline = vault.deadline != null ? Number(vault.deadline) : undefined;
+  const status = awaitingDeposit
+    ? { text: "Waiting for deposit", tone: "wait" }
+    : pastEnd
+    ? { text: "Past end date: close it", tone: "act" }
+    : { text: "Active", tone: "ok" };
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <VaultStatement vault={vault} />
-      <LenderProtection vault={vault} />
-      <VaultActions vault={vault} role="lender" onDone={() => { refetch(); onClosed?.(); }} />
-    </div>
+    <details className={`ld-loan status-${status.tone}`}>
+      <summary className="ld-loan-row">
+        <span className="mono" data-label="Borrower">{shortAddress(vault.borrower)}</span>
+        <span className="mono" data-label="Loan">{formatTokenAmount(vault.principal, vault.decimals)} {vault.symbol}</span>
+        <span data-label="Rate">{vault.aprBps != null ? `${Number(vault.aprBps) / 100}% a year` : "—"}</span>
+        <span data-label="Ends">{deadline ? endsIn(deadline) : "—"}</span>
+        <span><span className={`ld-chip ${status.tone}`}>{status.text}</span></span>
+        <span className="ld-loan-chev" aria-hidden="true">&#9662;</span>
+      </summary>
+      <div className="ld-loan-body">
+        <VaultStatement vault={vault} />
+        <LenderProtection vault={vault} />
+        <VaultActions vault={vault} role="lender" onDone={() => { refetch(); onClosed?.(); }} />
+      </div>
+    </details>
   );
+}
+
+/** "in 3 days", "in 5 hours", "2 days ago" from a unix time. */
+function endsIn(unix) {
+  const secs = unix - Math.floor(Date.now() / 1000);
+  const abs = Math.abs(secs);
+  const unit = abs >= 86400 ? [Math.round(abs / 86400), "day"] : abs >= 3600 ? [Math.round(abs / 3600), "hour"] : [Math.max(1, Math.round(abs / 60)), "minute"];
+  const text = `${unit[0]} ${unit[1]}${unit[0] === 1 ? "" : "s"}`;
+  return secs >= 0 ? `in ${text}` : `${text} ago`;
 }
 
 function AssetSwitcher({ assets, chainId, value, onChange }) {
   if (assets.length === 0) {
-    return <p style={{ fontSize: 12, color: "var(--parch-dim)" }}>No whitelisted assets available.</p>;
+    return <p className="note" style={{ fontSize: 13, margin: 0 }}>No currencies approved yet.</p>;
   }
   return (
-    <div style={{ display: "inline-flex", background: "var(--panel)", border: "0.5px solid var(--hairline)", borderRadius: 8, padding: 3 }}>
-      {assets.map((asset) => {
-        const active = asset === value;
-        return (
-          <button
-            key={asset}
-            type="button"
-            onClick={() => onChange(asset)}
-            style={{
-              border: "none",
-              borderRadius: 6,
-              padding: "6px 14px",
-              fontSize: 12,
-              cursor: "pointer",
-              background: active ? "var(--brass)" : "transparent",
-              color: active ? "#1C1C1A" : "var(--parch-dim)",
-              fontWeight: active ? 600 : 400,
-            }}
-          >
-            {symbolForToken(chainId, asset)}
-          </button>
-        );
-      })}
+    <div className="ld-seg" role="group" aria-label="Currency">
+      {assets.map((asset) => (
+        <button
+          key={asset}
+          type="button"
+          className={`ld-seg-btn${asset === value ? " active" : ""}`}
+          aria-pressed={asset === value}
+          onClick={() => onChange(asset)}
+        >
+          {symbolForToken(chainId, asset)}
+        </button>
+      ))}
     </div>
   );
-}
-
-function Field({ label, children }) {
-  return (
-    <div style={{ marginBottom: 12, flex: 1 }}>
-      <label style={{ fontSize: 12, color: "var(--parch-dim)", display: "block", marginBottom: 6 }}>{label}</label>
-      {children}
-    </div>
-  );
-}
-
-function Row2({ children }) {
-  return <div className="row2">{children}</div>;
 }
 
 function EmptyState({ message }) {
   return (
-    <div style={{ background: "var(--panel)", borderRadius: 10, border: "1px solid var(--hairline)", padding: "24px 20px", textAlign: "center" }}>
-      <p style={{ fontSize: 13, color: "var(--parch-dim)", margin: 0 }}>{message}</p>
+    <div className="card" style={{ textAlign: "center", padding: "26px 22px", marginTop: 32 }}>
+      <p className="note" style={{ fontSize: 14, margin: 0 }}>{message}</p>
     </div>
   );
 }
-
-const cardStyle = {
-  background: "var(--panel)",
-  borderRadius: "var(--radius)",
-  border: "1px solid var(--hairline)",
-  padding: "18px 20px",
-};
-
-
-const linkButtonStyle = {
-  background: "none",
-  border: "none",
-  padding: 0,
-  color: "var(--slate)",
-  fontSize: 12,
-  cursor: "pointer",
-  textDecoration: "underline",
-};
