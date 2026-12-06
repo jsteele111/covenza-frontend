@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { IconMenu2, IconX, IconBrandGithub, IconArrowUpRight, IconArrowLeft } from "@tabler/icons-react";
+import "../site-header.css";
+import { IconMenu2, IconX, IconBrandGithub, IconArrowUpRight, IconArrowLeft, IconLayoutGrid } from "@tabler/icons-react";
 
 const GITHUB_URL = "https://github.com/jsteele111/covenza-backend";
 const TESTNET_DISMISS_KEY = "covenza.testnetBar.dismissed";
@@ -16,14 +17,16 @@ const TESTNET_DISMISS_KEY = "covenza.testnetBar.dismissed";
  * open to anyone who types it, because everything it reads is public.
  */
 function navItems(roles, connected) {
+  // December 2026: in the order a loan happens. A lender offers it, a
+  // borrower takes it, and the dashboard shows the result.
   const items = [
-    { to: "/dashboard", label: "Dashboard" },
     { to: "/lender", label: "Lend" },
     { to: "/borrower", label: "Borrow" },
+    { to: "/dashboard", label: "Dashboard" },
   ];
   // History is per wallet, so it is offered once a wallet is connected.
   if (connected) items.push({ to: "/history", label: "History" });
-  if (roles.includes("operator")) items.push({ to: "/operator", label: "Operator" });
+  if (roles.includes("operator")) items.push({ to: "/operator", label: "Operator", siteWide: true });
   return items;
 }
 
@@ -94,16 +97,19 @@ export function SiteHeader({ roles, connected }) {
             <span className="brand-name">Covenza</span>
           </Link>
 
+          {/* December 2026: Lend, Borrow and Dashboard moved to the product
+              bar under this header (ProductBar.jsx); the header keeps only
+              site-wide links. The phone menu still lists everything. */}
           <nav className="desktop-nav" aria-label="Main">
-            {/* December 2026: the way back from the demo to the partner home. */}
-            <Link
-              to="/"
-              className="nav-link"
-              style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--brass-hi)" }}
+            {/* December 2026: the Demo Homepage as a clear button, not a tag. */}
+            <NavLink
+              to="/app"
+              end
+              className={({ isActive }) => `nav-demo${isActive ? " active" : ""}`}
             >
-              <IconArrowLeft size={15} aria-hidden="true" /> Covenza home
-            </Link>
-            {items.map((item) => (
+              <IconLayoutGrid size={16} aria-hidden="true" /> Demo Homepage
+            </NavLink>
+            {items.filter((item) => item.siteWide).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -112,14 +118,24 @@ export function SiteHeader({ roles, connected }) {
                 {item.label}
               </NavLink>
             ))}
+            {/* December 2026: the way back from the demo to the partner home. */}
+            <Link to="/" className="nav-link nav-home">
+              <IconArrowLeft size={15} aria-hidden="true" /> Covenza home
+            </Link>
           </nav>
 
           <div className="header-actions">
-            <ConnectButton
-              showBalance={false}
-              chainStatus={{ smallScreen: "none", largeScreen: "icon" }}
-              accountStatus={{ smallScreen: "avatar", largeScreen: "full" }}
-            />
+            {/* December 2026: the wallet button lives in each product's bar
+                (ProductBar.jsx), next to the product and network it connects
+                to. The header keeps it only on the operator page, which is
+                not a product page. */}
+            {location.pathname === "/operator" && (
+              <ConnectButton
+                showBalance={false}
+                chainStatus={{ smallScreen: "none", largeScreen: "icon" }}
+                accountStatus={{ smallScreen: "avatar", largeScreen: "full" }}
+              />
+            )}
             <button
               ref={toggleRef}
               type="button"
@@ -210,9 +226,20 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
         <nav className="drawer-nav" aria-label="Main">
           <div className="drawer-section-label">Navigate</div>
           <NavLink to="/app" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            Demo home
+            Demo Homepage
           </NavLink>
-          {items.map((item) => (
+          <div className="drawer-section-label">Trading Vault</div>
+          {items.filter((item) => !item.siteWide).map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+          {items.some((item) => item.siteWide) && <div className="drawer-section-label">Admin</div>}
+          {items.filter((item) => item.siteWide).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

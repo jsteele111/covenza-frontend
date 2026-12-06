@@ -1,0 +1,61 @@
+/* The ⓘ info bubble (December 2026). See components/InfoTip.jsx. */
+
+.infotip {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* The visible circle is small, but the button around it is a 32px target,
+   with negative margins so it does not push the text apart. */
+.infotip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -8px -6px -8px -4px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--brass-hi);
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.infotip-btn:hover,
+.infotip-btn.open {
+  opacity: 1;
+  background: var(--brass-glow);
+}
+
+.infotip-bubble {
+  position: fixed;
+  z-index: 200;
+  display: block;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(201, 164, 107, 0.45);
+  background: #1f2c25;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  color: var(--parch);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+
+.infotip-title {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass-hi);
+}

@@ -1,0 +1,183 @@
+/*
+ * The contact dialog (December 2026). See components/ContactDialog.jsx.
+ * In parchment, so it stands apart from the dark page behind it.
+ */
+
+.cv-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(8, 11, 9, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: cv-fade 0.2s ease-out;
+}
+
+.cv-modal {
+  position: relative;
+  width: min(460px, 100%);
+  box-sizing: border-box;
+  background: #f3ebdd;
+  color: #101512;
+  border-radius: 18px;
+  padding: 40px 36px 30px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  animation: cv-rise 0.25s ease-out;
+}
+
+.cv-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #4a4438;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cv-modal-close:hover {
+  background: rgba(16, 21, 18, 0.08);
+  color: #101512;
+}
+
+.cv-modal-mark {
+  font-size: 22px;
+  color: #9a7a2e;
+  line-height: 1;
+}
+
+.cv-modal-kicker {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7a5f22;
+}
+
+.cv-modal .cv-modal-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 1.1;
+  color: #101512;
+}
+
+.cv-modal .cv-modal-text {
+  margin: 0;
+  font-size: 15px;
+  color: #4a4438;
+}
+
+.cv-modal-email {
+  margin: 6px 0 4px;
+  padding: 14px;
+  border: 1px solid rgba(16, 21, 18, 0.15);
+  border-radius: 10px;
+  background: #ece2cf;
+  font-family: var(--font-mono);
+  font-size: 17px;
+  color: #101512;
+  word-break: break-all;
+}
+
+.cv-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.cv-modal .cv-modal-btn {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  min-height: 48px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid rgba(16, 21, 18, 0.35);
+  background: transparent;
+  color: #101512;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cv-modal .cv-modal-btn:hover {
+  border-color: #101512;
+  color: #101512;
+}
+
+.cv-modal .cv-modal-btn-primary {
+  background: #101512;
+  border-color: #101512;
+  color: #f3ebdd;
+  font-weight: 600;
+}
+
+.cv-modal .cv-modal-btn-primary:hover {
+  background: #24302a;
+  color: #f3ebdd;
+}
+
+.cv-modal-foot {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(16, 21, 18, 0.12);
+  font-size: 14px;
+  color: #4a4438;
+}
+
+.cv-modal .cv-modal-foot a {
+  color: #7a5f22;
+  font-weight: 500;
+}
+
+.cv-modal .cv-modal-foot a:hover {
+  color: #101512;
+}
+
+.cv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes cv-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cv-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-modal-backdrop,
+  .cv-modal {
+    animation: none;
+  }
+}

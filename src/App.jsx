@@ -4,6 +4,7 @@ import { useAccount } from "wagmi";
 import { useWalletRole } from "./hooks/useWalletRole.js";
 import { VisitorLanding } from "./components/VisitorLanding.jsx";
 import { PartnerHome } from "./components/PartnerHome.jsx";
+import { ProductBar } from "./components/ProductBar.jsx";
 import { TestnetBar, SiteHeader, SiteFooter } from "./components/SiteChrome.jsx";
 import { RouteErrorBoundary } from "./components/RouteErrorBoundary.jsx";
 import { PublicDashboard } from "./components/PublicDashboard.jsx";
@@ -85,6 +86,7 @@ function Shell() {
       {/* The header's nav replaces the old role-switcher row: Lend and Borrow
           are always listed, Operator only for the wallet holding the role. */}
       <SiteHeader roles={isConnected && !isLoading ? roles : []} connected={isConnected} />
+      <ProductBar />
 
         <main className={`page${isWide ? "" : " narrow"}`}>
           <DeploymentHealthBanner />

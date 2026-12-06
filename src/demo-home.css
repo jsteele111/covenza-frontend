@@ -1,0 +1,98 @@
+/*
+ * Testnet demo home (/app), December 2026. See components/VisitorLanding.jsx.
+ * Scoped under .dh; uses the app's colours and fonts from index.css.
+ */
+
+.dh { display: flex; flex-direction: column; gap: 52px; padding: 40px 0 16px; }
+
+/* Header */
+.dh-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 26px; }
+.dh-head-text { display: flex; flex-direction: column; align-items: center; }
+.dh-kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass-hi); margin: 0 0 10px; }
+.dh-title { white-space: nowrap; font-family: var(--font-serif); font-optical-sizing: auto; font-weight: 500; font-size: clamp(30px, 4.4vw, 48px); line-height: 1.08; letter-spacing: -0.01em; margin: 0 0 12px; color: var(--parch); }
+.dh-sub { font-size: 16.5px; line-height: 1.6; color: var(--parch-dim); margin: 0; max-width: 60ch; }
+
+/* The three steps */
+.dh-steps { display: flex; justify-content: center; gap: 10px; list-style: none; margin: 0; padding: 0; flex-wrap: nowrap; }
+.dh-steps li.sep { color: var(--border-input); border: none; background: none; padding: 0; }
+.dh-steps li { white-space: nowrap; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--parch-dim); padding: 8px 14px 8px 8px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--panel); }
+.dh-steps .n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--brass-glow); color: var(--brass-hi); font-family: var(--font-mono); font-size: 12px; }
+
+/* Step labels above each block */
+.dh-label { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--parch-dim); margin: 0 0 16px; }
+.dh-label .n { color: var(--brass-hi); }
+
+/* Product selector */
+.dh-products { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.dh-product { position: relative; display: flex; flex-direction: column; gap: 10px; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 22px 24px 24px; border-radius: var(--radius); border: 1px solid var(--hairline); background: var(--panel); transition: border-color 160ms var(--ease), background 160ms var(--ease), transform 160ms var(--ease); }
+.dh-product:hover { border-color: var(--border-input); transform: translateY(-2px); }
+.dh-product[aria-selected="true"] { border-color: var(--brass); background: linear-gradient(180deg, rgba(184, 146, 90, 0.10), var(--panel) 70%); }
+.dh-product[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 16px; height: 16px; transform: translateX(-50%) rotate(45deg); background: var(--panel); border-right: 1px solid var(--brass); border-bottom: 1px solid var(--brass); }
+.dh-product-art { height: 64px; display: flex; align-items: center; }
+.dh-product-art svg { height: 64px; width: auto; max-width: 100%; }
+.dh-product-name { font-family: var(--font-serif); font-weight: 500; font-size: 22px; color: var(--parch); margin: 0; }
+.dh-product-line { font-size: 13.5px; line-height: 1.55; color: var(--parch-dim); margin: 0; }
+.dh-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--hairline); color: var(--parch-dim); margin-top: auto; }
+.dh-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--parch-dim); }
+.dh-chip.live { color: var(--sage); border-color: rgba(134, 173, 145, 0.45); }
+.dh-chip.live .dot { background: var(--sage); box-shadow: 0 0 0 3px rgba(134, 173, 145, 0.18); }
+.dh-chip.next { color: var(--brass-hi); border-color: rgba(201, 164, 107, 0.45); }
+.dh-chip.next .dot { background: var(--brass-hi); }
+
+/* The panel for the chosen product */
+.dh-panel { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 30px 32px; }
+.dh-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.dh-panel-title { font-family: var(--font-serif); font-weight: 500; font-size: 24px; margin: 0; color: var(--parch); }
+.dh-panel-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+
+/* Ways to try it */
+.dh-roles { display: flex; flex-direction: column; gap: 10px; }
+.dh-role { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--panel-2); color: var(--parch); text-decoration: none; transition: border-color 160ms var(--ease), background 160ms var(--ease); }
+.dh-role:hover { border-color: var(--brass); background: #213128; color: var(--parch); }
+.dh-role-icon { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--brass-glow); color: var(--brass-hi); }
+.dh-role-text { flex: 1; min-width: 0; }
+.dh-role-title { display: block; font-size: 15.5px; font-weight: 600; color: var(--parch); }
+.dh-role-body { display: block; font-size: 13px; line-height: 1.5; color: var(--parch-dim); margin-top: 2px; }
+.dh-role-meta { flex-shrink: 0; font-size: 11.5px; color: var(--parch-dim); white-space: nowrap; }
+.dh-role .arrow { flex-shrink: 0; color: var(--brass); transition: transform 160ms var(--ease); }
+.dh-role:hover .arrow { transform: translateX(3px); }
+
+/* Coming products: what you will be able to try */
+.dh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dh-list li { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius-sm); border: 1px dashed var(--hairline); color: var(--parch); font-size: 14px; line-height: 1.5; }
+.dh-list .tick { flex-shrink: 0; color: var(--brass-hi); margin-top: 1px; }
+.dh-aside { border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--hairline); padding: 18px 20px; font-size: 13.5px; line-height: 1.6; color: var(--parch-dim); }
+.dh-aside strong { color: var(--parch); font-weight: 600; }
+
+/* Step 3: request demo access */
+.dh-access { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; padding: 28px 32px; border-radius: var(--radius); border: 1px solid rgba(184, 146, 90, 0.45); background: linear-gradient(120deg, rgba(184, 146, 90, 0.12), var(--panel) 60%); }
+.dh-access-text { flex: 1 1 480px; min-width: 0; }
+.dh-access-title { display: flex; align-items: center; gap: 4px; font-family: var(--font-serif); font-size: 22px; font-weight: 500; color: var(--parch); margin: 0 0 6px; }
+.dh-access-body { font-size: 14.5px; line-height: 1.6; color: var(--parch-dim); margin: 0; max-width: 64ch; }
+.dh-risk-line { display: flex; align-items: flex-start; gap: 10px; margin: -24px 0 0; padding-top: 18px; border-top: 1px solid var(--hairline); font-size: 13.5px; line-height: 1.6; color: var(--parch-dim); }
+.dh-risk-line strong { color: var(--parch); font-weight: 600; }
+.dh-risk-icon { flex-shrink: 0; margin-top: 2px; color: var(--brick); }
+
+/* Bottom band */
+.dh-band { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.dh-band .card { padding: 20px 22px; }
+.dh-band-title { display: flex; align-items: center; gap: 4px; font-size: 14.5px; font-weight: 600; color: var(--parch); margin: 0 0 8px; }
+
+@media (max-width: 760px) {
+  .dh-title { white-space: normal; }
+  .dh-steps { flex-wrap: wrap; }
+  .dh-steps li.sep { display: none; }
+}
+
+@media (max-width: 860px) {
+  .dh-products { grid-template-columns: minmax(0, 1fr); }
+  .dh-product[aria-selected="true"]::after { display: none; }
+  .dh-panel-grid, .dh-band { grid-template-columns: minmax(0, 1fr); }
+  .dh-panel { padding: 22px 20px; }
+  .dh-role-meta { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dh-product, .dh-role, .dh-role .arrow { transition: none; }
+  .dh-product:hover { transform: none; }
+}

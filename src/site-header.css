@@ -1,0 +1,267 @@
+/*
+ * The demo's header, December 2026: the same format as the partner home's
+ * header (taller, larger wordmark, plain text links, menu on the right), so
+ * moving between the two feels like one site. Overrides index.css, which is
+ * loaded first.
+ */
+
+:root {
+  --header-h: 84px;
+}
+
+.site-header .page {
+  max-width: 1200px;
+  padding: 0 32px;
+  gap: 28px;
+}
+
+.site-header .brand-mark {
+  font-size: 18px;
+}
+
+.site-header .brand-name {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* The Demo Homepage button: the clearest thing in the header after the
+   wordmark. Filled in brass while you are on it. */
+.nav-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid rgba(201, 164, 107, 0.6);
+  border-radius: 999px;
+  background: rgba(184, 146, 90, 0.10);
+  color: var(--brass-hi);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 140ms var(--ease), color 140ms var(--ease);
+}
+
+.nav-demo:hover {
+  background: rgba(184, 146, 90, 0.22);
+  color: var(--parch);
+}
+
+.nav-demo.active {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: var(--ink);
+}
+
+.site-header .desktop-nav {
+  flex: 0 1 auto;
+  margin-left: auto;
+  gap: 26px;
+}
+
+.site-header .nav-link {
+  padding: 8px 0;
+  border-radius: 0;
+  font-size: 15px;
+  color: #d8d1c2;
+  background: none;
+}
+
+.site-header .nav-link:hover {
+  color: var(--parch);
+  background: none;
+}
+
+.site-header .nav-link.active {
+  color: var(--parch);
+  background: none;
+}
+
+.site-header .nav-link.active::after {
+  left: 0;
+  right: 0;
+  bottom: -23px;
+}
+
+.site-header .nav-home {
+  gap: 6px;
+  color: var(--brass-hi);
+}
+
+.site-header .header-actions {
+  margin-left: 0;
+}
+
+/* The page content lines up with the wider header. */
+main.page {
+  max-width: 1200px;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+
+main.page.narrow {
+  max-width: 760px;
+}
+
+.testnet-bar .page {
+  max-width: 1200px;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+
+@media (max-width: 1040px) {
+  .site-header .desktop-nav {
+    gap: 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .site-header .page,
+  main.page,
+  .testnet-bar .page {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  :root {
+    --header-h: 68px;
+  }
+  .site-header .brand-name {
+    font-size: 22px;
+  }
+}
+
+.site-footer .page {
+  max-width: 1200px;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+
+/* The product bar under the header (ProductBar.jsx), December 2026. */
+.product-bar {
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
+
+.product-bar .page {
+  max-width: 1200px;
+  padding: 0 32px;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.pb-product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pb-name {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--parch);
+}
+
+.pb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid rgba(134, 173, 145, 0.45);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--sage);
+  white-space: nowrap;
+}
+
+.pb-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sage);
+}
+
+.pb-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  align-self: stretch;
+}
+
+.pb-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--parch-dim);
+  text-decoration: none;
+}
+
+.pb-link:hover {
+  color: var(--parch);
+}
+
+.pb-link.active {
+  color: var(--parch);
+}
+
+.pb-link.active::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brass);
+}
+
+.pb-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 0;
+}
+
+.pb-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--brass-hi);
+  text-decoration: none;
+}
+
+.pb-switch:hover {
+  color: var(--parch);
+}
+
+@media (max-width: 760px) {
+  .product-bar .page {
+    padding: 10px 20px 0;
+    gap: 6px 16px;
+  }
+  .pb-chip {
+    display: none;
+  }
+  .pb-nav {
+    order: 3;
+    width: 100%;
+    min-height: 46px;
+  }
+  .pb-link {
+    padding: 0 12px 0 0;
+  }
+  .pb-link.active::after {
+    left: 0;
+    right: 12px;
+  }
+}

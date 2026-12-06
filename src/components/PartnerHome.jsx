@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { ContactButton } from "./ContactDialog.jsx";
 import "../partner-home.css";
 
 /**
@@ -42,7 +42,7 @@ export function PartnerHome() {
             <a href="#partners" className="ph-navlink">For partners</a>
             <a href="#security" className="ph-navlink">Security</a>
             <Link to="/app" className="ph-navlink">Testnet demo</Link>
-            <TalkToUs small />
+            <ContactButton buttonClassName="ph-btn ph-btn-primary ph-btn-sm" />
           </nav>
         </header>
 
@@ -63,7 +63,7 @@ export function PartnerHome() {
             </div>
             <div className="ph-buttons">
               <Link to="/app" className="ph-btn">Open the testnet demo</Link>
-              <TalkToUs />
+              <ContactButton buttonClassName="ph-btn ph-btn-primary" />
             </div>
           </section>
         </main>
@@ -102,7 +102,7 @@ function Hero() {
           only hold approved assets.
         </p>
         <div className="ph-buttons" style={{ paddingTop: 8 }}>
-          <TalkToUs />
+          <ContactButton buttonClassName="ph-btn ph-btn-primary" />
           <a href="#products" className="ph-btn">See the products</a>
         </div>
       </div>
@@ -445,124 +445,3 @@ function Security() {
   );
 }
 
-/**
- * "Talk to us" (December 2026).
- *
- * Was a plain mailto: link, which does nothing on a computer with no email
- * app set up, the usual case for anyone on webmail. It now opens a panel in
- * the middle of the screen, over a dimmed page, with the address to copy, the
- * email-app link for those who have one, and X. Still no form and no backend.
- *
- * Behaves as a proper dialog: focus moves into it, Tab stays inside it,
- * Escape, the close button or a click on the dimmed page closes it, focus
- * returns to the button that opened it, and the page behind does not scroll.
- */
-function TalkToUs({ small = false }) {
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const buttonRef = useRef(null);
-  const dialogRef = useRef(null);
-  const closeRef = useRef(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const opener = buttonRef.current;
-    document.body.classList.add("no-scroll");
-    closeRef.current?.focus();
-
-    function onKey(e) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setOpen(false);
-        return;
-      }
-      if (e.key !== "Tab" || !dialogRef.current) return;
-      const focusable = dialogRef.current.querySelectorAll("a[href], button:not([disabled])");
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.classList.remove("no-scroll");
-      opener?.focus();
-    };
-  }, [open]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(EMAIL);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* clipboard unavailable: the address is on screen to select by hand */
-    }
-  }
-
-  return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={`ph-btn ph-btn-primary${small ? " ph-btn-sm" : ""}`}
-        style={{ font: "inherit", fontWeight: 600, cursor: "pointer" }}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        Talk to us
-      </button>
-      {open && (
-        <div className="ph-modal-backdrop" onClick={() => setOpen(false)}>
-          <div
-            ref={dialogRef}
-            className="ph-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              ref={closeRef}
-              type="button"
-              className="ph-modal-close"
-              aria-label="Close"
-              onClick={() => setOpen(false)}
-            >
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
-            <div className="ph-modal-mark" aria-hidden="true">&#9670;</div>
-            <div className="ph-modal-kicker">Partnership enquiries</div>
-            <h2 id={titleId} className="ph-modal-title">Talk to Covenza</h2>
-            <p className="ph-modal-text">
-              For banks, brokers and fintechs interested in offering Covenza's lending products.
-            </p>
-            <div className="ph-modal-email">{EMAIL}</div>
-            <div className="ph-modal-actions">
-              <button type="button" className="ph-modal-btn ph-modal-btn-primary" onClick={copy}>
-                {copied ? "Copied" : "Copy email"}
-              </button>
-              <a href={CONTACT} className="ph-modal-btn">Email us</a>
-            </div>
-            <div className="ph-modal-foot">
-              Prefer X?{" "}
-              <a href={X_URL} target="_blank" rel="noopener noreferrer">@CovenzaProtocol</a>
-            </div>
-            <span className="ph-sr" aria-live="polite">{copied ? "Email address copied" : ""}</span>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
