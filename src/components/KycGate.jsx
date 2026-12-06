@@ -4,6 +4,10 @@ import { KYC_REGISTRY_ABI } from "../config/abis.js";
 import { getContractsForChain, CLAIM_LABELS } from "../config/contracts.js";
 import { useAttesters } from "../hooks/useAttesters.js";
 import { useEligibility } from "../hooks/useEligibility.js";
+import { InfoTip } from "./InfoTip.jsx";
+import { ContactButton } from "./ContactDialog.jsx";
+import "../lend.css";
+import "../borrow.css";
 
 // A local signing service, for development only.
 //
@@ -35,6 +39,14 @@ const MOCK_VERIFIER_URL = import.meta.env.DEV
  * a borrower by default, sanctions screening of a lender. So "verified" is no
  * longer the question. A wallet admitted once can lapse, or carry fewer claims
  * than its role needs, and this screen says which.
+ *
+ * December 2026 (partner review): Request demo access first, in one plain
+ * sentence, with the checks needed listed underneath. Presenting a provider's
+ * check folds away under "Already have an identity check from a provider?",
+ * with provider keys behind an info bubble, dates shown as dates, and the
+ * Unix-second fields under "Enter the details by hand". Once passed it
+ * collapses to one green line. On screen an attestation is an "identity
+ * check"; the contracts keep their own names.
  *
  * @param role "borrower" | "lender"
  */
@@ -126,8 +138,8 @@ export function KycGate({ address, role = "borrower", onEligible }) {
 
   if (!elig.ready) {
     return (
-      <div style={cardStyle}>
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0 }}>
+      <div className="card">
+        <p className="note" style={{ fontSize: 13.5, margin: 0 }}>
           The identity registry is not deployed on this network.
         </p>
       </div>
@@ -136,8 +148,8 @@ export function KycGate({ address, role = "borrower", onEligible }) {
 
   if (elig.eligible === undefined) {
     return (
-      <div style={cardStyle}>
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0 }}>Checking eligibility…</p>
+      <div className="card">
+        <p className="note" style={{ fontSize: 13.5, margin: 0 }}>Checking this wallet's identity check…</p>
       </div>
     );
   }
@@ -146,15 +158,17 @@ export function KycGate({ address, role = "borrower", onEligible }) {
     if (elig.notRequired) return null;
     const issuer = providers.find((p) => p.key.toLowerCase() === (elig.attester || "").toLowerCase());
     return (
-      <div style={cardStyle}>
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 8px" }}>Eligibility</p>
-        <p style={{ fontSize: 14, color: "var(--sage)", margin: 0 }}>Eligible to {roleWord}</p>
-        <ClaimList claims={elig.claims} required={elig.requiredClaims} />
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "8px 0 0", lineHeight: 1.6 }}>
-          {elig.manual ? "Granted by the operator." : issuer ? `Attested by ${issuer.name}.` : ""}{" "}
-          Valid until {new Date(elig.validUntil * 1000).toLocaleDateString()}. What is recorded on
-          chain is which checks passed, who performed them and until when — not who you are.
-        </p>
+      <div className="kg-passed">
+        <span className="kg-tick" aria-hidden="true">&#10003;</span>
+        <span>
+          <strong>Identity check passed</strong>
+          {" · "}valid until {new Date(elig.validUntil * 1000).toLocaleDateString()}{" "}
+          <InfoTip label="Your identity check">
+            {elig.manual ? "Granted by the operator. " : issuer ? `Checked by ${issuer.name}. ` : ""}
+            Recorded on chain: {claimText(elig.claims)}. Only which checks passed, who did them and
+            until when are recorded, never who you are.
+          </InfoTip>
+        </span>
       </div>
     );
   }
@@ -163,205 +177,179 @@ export function KycGate({ address, role = "borrower", onEligible }) {
   const canPresent =
     form.signature.trim().length > 0 && Number(form.claims) > 0 &&
     Number(form.validUntil) > 0 && Number(form.deadline) > 0 && !busy;
+  const asDate = (v) => (Number(v) > 0 ? new Date(Number(v) * 1000).toLocaleString() : "—");
 
   return (
-    <div style={cardStyle}>
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 10px" }}>
-        {role === "lender" ? "Lending requires a screened wallet" : "Borrowing requires a verified wallet"}
-      </p>
-
-      {elig.reason && (
-        <p style={{ fontSize: 12, color: "var(--brick)", margin: "0 0 10px", lineHeight: 1.6 }}>{elig.reason}</p>
-      )}
-
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 6px", lineHeight: 1.6 }}>
-        To {roleWord}, this wallet needs an attestation covering:
-      </p>
-      <ClaimList claims={elig.claims} required={elig.requiredClaims} showMissing />
-
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "10px 0 6px", lineHeight: 1.6 }}>
-        Covenza does not carry out identity checks and never receives your name, documents or any
-        other personal data. Get checked by one of the providers below; they give you an attestation
-        for this address, which you present here.
-      </p>
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 16px", lineHeight: 1.6 }}>
-        What ends up on chain is which checks this wallet passed, which provider performed them, and
-        until when — and nothing about who you are.
-      </p>
-
-      <p className="mono" style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 16px" }}>
-        {address}
-      </p>
-
-      {/* --- Where to go --- */}
-      <p style={sectionLabel}>Recognised providers</p>
-
-      {loadingProviders && (
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 14px" }}>Loading…</p>
-      )}
-
-      {legacy && (
-        <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 14px", lineHeight: 1.6 }}>
-          The registry deployed here predates recognised providers, so there is no list to show.
-          Redeploy the KYC registry to use this.
-        </p>
-      )}
-
-      {!legacy && !loadingProviders && providers.length === 0 && (
-        <p style={{ fontSize: 12, color: "var(--brick)", margin: "0 0 14px", lineHeight: 1.6 }}>
-          This deployment recognises no identity providers, so no wallet can be admitted by
-          attestation. The operator sets the list.
-        </p>
-      )}
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
-        {providers.map((p) => (
-          <div key={p.key} style={rowStyle}>
-            <div>
-              <p style={{ fontSize: 13, color: "var(--parch)", margin: "0 0 2px" }}>{p.name}</p>
-              <p className="mono" style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0 }}>
-                {p.key}
-              </p>
-            </div>
-            {p.url ? (
-              <a
-                href={p.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ fontSize: 12, color: "var(--brass)", whiteSpace: "nowrap" }}
-              >
-                Get verified →
-              </a>
-            ) : (
-              <span style={{ fontSize: 11, color: "var(--parch-dim)", whiteSpace: "nowrap" }}>
-                no link published
-              </span>
-            )}
+    <section className="kg" aria-labelledby="kg-title">
+      <div className="kg-top">
+        <div className="kg-top-text">
+          <h2 id="kg-title" className="kg-title">This wallet needs an identity check to {roleWord}</h2>
+          {elig.reason && <p className="ld-hint bad" style={{ margin: 0 }}>{elig.reason}</p>}
+          <p className="kg-text">
+            Every lender and borrower must pass one, and the contracts enforce it. Covenza never sees
+            your name or documents: a recognised provider checks you and confirms it for this wallet.
+            In the demo, we set this up for you.
+          </p>
+          <div className="kg-claims" aria-label="Checks needed">
+            <span className="kg-claims-label">Needed to {roleWord}:</span>
+            <ClaimList claims={elig.claims} required={elig.requiredClaims} showMissing />
           </div>
-        ))}
+        </div>
+        <ContactButton
+          label="Request demo access"
+          buttonClassName="btn btn-primary btn-auto"
+          kicker="Demo access"
+          title="Request demo access"
+          text="Tell us which product you'd like to try. We'll set up a test wallet with test tokens and the identity check, and walk you through it."
+          subject="Covenza demo access"
+        />
       </div>
 
-      {/* --- Presenting the result --- */}
-      <p style={sectionLabel}>Present an attestation</p>
-      <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 12px", lineHeight: 1.6 }}>
-        Paste what your provider gave you — pasting the whole JSON into the signature box fills every
-        field. The registry checks it was signed by a recognised provider for this address; one for a
-        different wallet, from an unrecognised provider, or past its submission deadline is refused.
-        Presenting a fresh attestation renews an expired one.
-      </p>
+      <details className="kg-have">
+        <summary>Already have an identity check from a provider?</summary>
+        <div className="kg-have-body">
+          {/* --- Where to go --- */}
+          <p className="kg-section">Recognised providers</p>
+          {loadingProviders && <p className="ld-hint">Loading…</p>}
+          {legacy && (
+            <p className="ld-hint">
+              The registry deployed here predates recognised providers, so there is no list to show.
+              Redeploy the identity registry to use this.
+            </p>
+          )}
+          {!legacy && !loadingProviders && providers.length === 0 && (
+            <p className="ld-hint bad">
+              This deployment recognises no identity providers yet, so no wallet can be admitted this
+              way. The operator sets the list.
+            </p>
+          )}
+          <div className="kg-providers">
+            {providers.map((p) => (
+              <div key={p.key} className="kg-provider">
+                <span className="kg-provider-name">
+                  {p.name}{" "}
+                  <InfoTip label={`${p.name}'s signing key`}>
+                    <span className="mono" style={{ wordBreak: "break-all" }}>{p.key}</span>
+                  </InfoTip>
+                </span>
+                {p.url ? (
+                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="kg-provider-link">
+                    Get checked &rarr;
+                  </a>
+                ) : (
+                  <span className="note" style={{ fontSize: 12.5 }}>No link published</span>
+                )}
+              </div>
+            ))}
+          </div>
 
-      <label style={labelStyle}>Signature</label>
-      <input
-        value={form.signature}
-        onChange={set("signature")}
-        onPaste={onSignaturePaste}
-        placeholder="0x… or the provider's JSON"
-        className="input"
-        disabled={busy}
-      />
-
-      <div className="row2" style={{ gap: 10, marginTop: 10 }}>
-        <div style={{ flex: 1 }}>
-          <label style={labelStyle}>Claims</label>
-          <input value={form.claims} onChange={set("claims")} placeholder="7" className="input" disabled={busy} />
-        </div>
-        <div style={{ flex: 2 }}>
-          <label style={labelStyle}>Valid until (unix s)</label>
-          <input value={form.validUntil} onChange={set("validUntil")} placeholder="1800000000" className="input" disabled={busy} />
-        </div>
-        <div style={{ flex: 2 }}>
-          <label style={labelStyle}>Submit by (unix s)</label>
-          <input value={form.deadline} onChange={set("deadline")} placeholder="1785640000" className="input" disabled={busy} />
-        </div>
-      </div>
-
-      <button
-        onClick={() => present({ ...form, signature: form.signature.trim() })}
-        disabled={!canPresent}
-        className={`btn${canPresent ? " btn-primary" : ""}`}
-        style={{ marginTop: 14 }}
-      >
-        {status === "submitting" ? "Confirming on-chain…" : "Present attestation"}
-      </button>
-
-      {/* --- Development stand-in --- */}
-      {MOCK_VERIFIER_URL && (
-        <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--hairline)" }}>
-          <p style={{ fontSize: 12, color: "var(--brick)", margin: "0 0 6px", lineHeight: 1.6 }}>
-            Development stand-in — a signer will issue an attestation for all three claims without
-            checking anything. No documents are examined and no identity is established.
+          {/* --- Presenting the result --- */}
+          <p className="kg-section">Submit your check</p>
+          <p className="ld-hint" style={{ marginTop: 0 }}>
+            Paste what your provider gave you; pasting the whole JSON fills everything in. The contracts
+            check it was signed by a recognised provider for this wallet ({shortAddr(address)}); one for a
+            different wallet, from an unrecognised provider or past its deadline is refused. A fresh check
+            renews an expired one.
           </p>
-          {/* Named because it is not otherwise visible which service answers,
-              and a verifier configured for another chain reports on a registry
-              the app is not using. That cost an hour to find. */}
-          <p className="mono" style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 8px" }}>
-            {MOCK_VERIFIER_URL}
-          </p>
-          <button
-            onClick={useMockProvider}
-            disabled={busy}
-            className="btn btn-auto"
-          >
-            {status === "requesting" ? "Requesting…" : "Issue a simulated attestation"}
-          </button>
-        </div>
-      )}
+          <div className="ld-field">
+            <label className="ld-field-label" htmlFor="kg-sig">What your provider gave you</label>
+            <input
+              id="kg-sig"
+              value={form.signature}
+              onChange={set("signature")}
+              onPaste={onSignaturePaste}
+              placeholder="0x… or the provider's JSON"
+              className="input"
+              disabled={busy}
+            />
+          </div>
+          {(form.claims || form.validUntil || form.deadline) && (
+            <div className="kg-preview">
+              <span>Checks: <strong>{claimText(Number(form.claims) || 0) || "—"}</strong></span>
+              <span>Valid until: <strong>{asDate(form.validUntil)}</strong></span>
+              <span>Submit by: <strong>{asDate(form.deadline)}</strong></span>
+            </div>
+          )}
 
-      {errorMessage && (
-        <p style={{ fontSize: 12, color: "var(--brick)", marginTop: 12 }}>{errorMessage}</p>
-      )}
-    </div>
+          <details className="kg-manual">
+            <summary>Enter the details by hand</summary>
+            <div className="ld-row3" style={{ marginTop: 10 }}>
+              <div className="ld-field">
+                <label className="ld-field-label" htmlFor="kg-claims">Checks (number)</label>
+                <input id="kg-claims" value={form.claims} onChange={set("claims")} placeholder="7" className="input" disabled={busy} />
+              </div>
+              <div className="ld-field">
+                <label className="ld-field-label" htmlFor="kg-valid">Valid until (Unix seconds)</label>
+                <input id="kg-valid" value={form.validUntil} onChange={set("validUntil")} placeholder="1800000000" className="input" disabled={busy} />
+              </div>
+              <div className="ld-field">
+                <label className="ld-field-label" htmlFor="kg-deadline">Submit by (Unix seconds)</label>
+                <input id="kg-deadline" value={form.deadline} onChange={set("deadline")} placeholder="1785640000" className="input" disabled={busy} />
+              </div>
+            </div>
+          </details>
+
+          <div style={{ maxWidth: 320, marginTop: 12 }}>
+            <button
+              onClick={() => present({ ...form, signature: form.signature.trim() })}
+              disabled={!canPresent}
+              className={`btn${canPresent ? " btn-primary" : ""}`}
+            >
+              {status === "submitting" ? "Confirming on-chain…" : "Submit identity check"}
+            </button>
+          </div>
+
+          {/* --- Development stand-in --- */}
+          {MOCK_VERIFIER_URL && (
+            <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--hairline)" }}>
+              <p className="ld-hint bad" style={{ marginTop: 0 }}>
+                Development stand-in: a signer will issue a check for all three claims without checking
+                anything. No documents are examined and no identity is established.
+              </p>
+              {/* Named because it is not otherwise visible which service answers,
+                  and a verifier configured for another chain reports on a registry
+                  the app is not using. That cost an hour to find. */}
+              <p className="mono" style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 8px" }}>
+                {MOCK_VERIFIER_URL}
+              </p>
+              <button onClick={useMockProvider} disabled={busy} className="btn btn-auto">
+                {status === "requesting" ? "Requesting…" : "Issue a simulated check"}
+              </button>
+            </div>
+          )}
+
+          {errorMessage && <p className="ld-hint bad" style={{ marginTop: 12 }}>{errorMessage}</p>}
+        </div>
+      </details>
+    </section>
   );
 }
 
-/** The claims a role needs, ticked where this wallet's attestation has them. */
+/** "identity verified, sanctions screened" from the claims bitmask. */
+function claimText(claims) {
+  return [1, 2, 4].filter((b) => claims & b).map((b) => CLAIM_LABELS[b]).join(", ");
+}
+
+function shortAddr(a) {
+  return a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "";
+}
+
+/** The checks a role needs, ticked where this wallet already has them. */
 function ClaimList({ claims, required, showMissing }) {
   if (required === undefined) return null;
   const bits = [1, 2, 4].filter((b) => required & b);
   return (
-    <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0", display: "flex", flexDirection: "column", gap: 4 }}>
+    <ul className="kg-claim-list">
       {bits.map((b) => {
         const has = (claims & b) !== 0;
         if (!showMissing && !has) return null;
         return (
-          <li key={b} style={{ fontSize: 12, color: has ? "var(--parch)" : "var(--brick)" }}>
-            {has ? "✓" : "✗"} {CLAIM_LABELS[b]}
+          <li key={b} className={has ? "has" : "missing"}>
+            <span aria-hidden="true">{has ? "✓" : "✗"}</span> {CLAIM_LABELS[b]}
+            <span className="cv-sr">{has ? " (passed)" : " (missing)"}</span>
           </li>
         );
       })}
     </ul>
   );
 }
-
-const sectionLabel = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: "var(--parch)",
-  margin: "0 0 8px",
-};
-
-const labelStyle = {
-  fontSize: 12,
-  color: "var(--parch-dim)",
-  display: "block",
-  marginBottom: 6,
-};
-
-const rowStyle = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: 12,
-  background: "var(--ink)",
-  border: "1px solid var(--hairline)",
-  borderRadius: 8,
-  padding: "10px 12px",
-};
-
-const cardStyle = {
-  background: "var(--panel)",
-  borderRadius: "var(--radius)",
-  border: "1px solid var(--hairline)",
-  padding: "18px 20px",
-};
-

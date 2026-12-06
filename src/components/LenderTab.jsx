@@ -21,7 +21,6 @@ import { VaultActions } from "./VaultActions.jsx";
 import { KycGate } from "./KycGate.jsx";
 import { ActionButton } from "./ActionButton.jsx";
 import { InfoTip } from "./InfoTip.jsx";
-import { ContactButton } from "./ContactDialog.jsx";
 import "../lend.css";
 
 // Direct originations through this interface pass ZERO_ADDRESS as referrer.
@@ -417,25 +416,7 @@ export function LenderTab() {
       <UnclaimedBanner address={address} />
       <HeldInsuranceClaim />
 
-      {lenderBlocked && (
-        <section className="ld-blocked" aria-labelledby="ld-blocked-title">
-          <div className="ld-blocked-text">
-            <h2 id="ld-blocked-title" className="ld-subtitle">This wallet needs an identity check to lend</h2>
-            <p className="note" style={{ fontSize: 14, margin: 0 }}>
-              Every lender and borrower must pass one; the contracts enforce it. In the demo we set this
-              up for you. If you already have a check from a recognised provider, present it below.
-            </p>
-          </div>
-          <ContactButton
-            label="Request demo access"
-            buttonClassName="btn btn-primary btn-auto"
-            kicker="Demo access"
-            title="Request demo access"
-            text="Tell us which product you'd like to try. We'll set up a test wallet with test tokens and the identity check, and walk you through it."
-            subject="Covenza demo access"
-          />
-        </section>
-      )}
+      {/* The identity check offers Request demo access itself (KycGate). */}
       {lenderBlocked && <KycGate address={address} role="lender" onEligible={lenderElig.refetch} />}
 
       {!lenderBlocked && (

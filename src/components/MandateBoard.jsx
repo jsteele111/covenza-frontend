@@ -9,6 +9,9 @@ import { ActionButton } from "./ActionButton.jsx";
 import { useChainNow } from "../hooks/useChainNow.js";
 import { useTierLimits, investableIn, formatDuration } from "../hooks/useTierLimits.js";
 import { TIER_LABELS } from "../hooks/useVaultData.js";
+import { InfoTip } from "./InfoTip.jsx";
+import "../lend.css";
+import "../borrow.css";
 
 const factoryAbi = VAULT_FACTORY_ABI;
 const erc20Abi = ERC20_ABI;
@@ -22,23 +25,28 @@ const DAY = 86400;
  * from a wallet's failed gas estimate.
  */
 const FILL_REASONS = {
-  1: "This mandate is no longer live — it has expired, been cancelled or been fully lent.",
-  2: "This mandate is reserved for a specific borrower.",
+  1: "This offer is no longer open: it has closed, been withdrawn or been fully lent.",
+  2: "This offer is reserved for a specific borrower.",
   3: "The amount is outside the sizes this lender offers.",
-  4: "Not enough of this mandate's capacity is left for that amount.",
-  5: "The term is outside the range this lender offers.",
+  4: "Not enough of this offer is left for that amount.",
+  5: "The loan length is outside what this lender offers.",
   6: "The deposit is below this lender's minimum.",
-  7: "Paused by the lender's terms: the protocol's insurance contribution has risen above what this lender agreed to. It fills again once they republish.",
-  8: "You cannot borrow from your own mandate.",
-  9: "Your wallet is not currently eligible to borrow — check your verification above.",
-  10: "The lender's verification has lapsed, so this mandate cannot be filled right now.",
-  11: "That term is longer than this risk tier allows.",
-  12: "The deposit is below the protocol's minimum for this term and risk tier.",
-  13: "The lender's wallet cannot cover this loan right now (principal plus their insurance contribution). Try a smaller amount.",
+  7: "Paused: the reserve contribution has risen above what this lender agreed to. It reopens once they post the offer again.",
+  8: "You cannot borrow from your own offer.",
+  9: "Your wallet has not passed the identity check to borrow (see above).",
+  10: "The lender's identity check has lapsed, so this offer cannot be taken right now.",
+  11: "That loan length is longer than this risk level allows.",
+  12: "The deposit is below the contracts' minimum for this loan length and risk level.",
+  13: "The lender's wallet cannot cover this loan right now. Try a smaller amount.",
 };
 
 /**
- * The board of live mandates a borrower can fill.
+ * The board of open lending offers a borrower can take. (On screen a mandate
+ * is a "lending offer" and filling it is "taking" it; the contracts keep their
+ * own names.)
+ *
+ * December 2026 (partner review): cheapest first; each offer led by its rate;
+ * "Take this offer" opens three fields beside a live "Your loan" summary.
  *
  * Every mandate shows its FILLABLE size — min(allowance, balance, per-fill
  * maximum, remaining capacity) read live — rather than what the lender
@@ -75,7 +83,7 @@ export function MandateBoard({ onFilled }) {
   const [selected, setSelected] = useState(null);
 
   if (isLoading) {
-    return <EmptyState message="Loading mandates…" />;
+    return <EmptyState message="Loading offers…" />;
   }
 
   const me = (address || "").toLowerCase();
@@ -87,13 +95,19 @@ export function MandateBoard({ onFilled }) {
 
   if (fillable.length === 0) {
     return (
-      <EmptyState message="No live mandates. A lender publishes terms they will accept; once one exists it appears here and can be filled in a single transaction." />
+      <EmptyState message="No open offers right now. When a lender posts one, it appears here and can be taken in a single step." />
     );
   }
 
+  // Cheapest first, priced at each offer's own minimum deposit and shortest
+  // length: the lowest rate actually on offer.
+  const sorted = [...fillable].sort(
+    (a, b) => previewMandateApr(a, a.minTermSeconds, a.minDepositBps) - previewMandateApr(b, b.minTermSeconds, b.minDepositBps)
+  );
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {fillable.map((m) => (
+    <div className="bo-list">
+      {sorted.map((m) => (
         <MandateCard
           key={m.id}
           mandate={m}
@@ -116,6 +130,12 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
   const [principal, setPrincipal] = useState("");
   const [termDays, setTermDays] = useState(String(Math.floor(m.minTermSeconds / DAY) || 1));
   const [depositPct, setDepositPct] = useState(String(m.minDepositBps / 100));
+  // December 2026: the deposit is set automatically to the minimum that
+  // applies (the higher of the lender's minimum and the contracts' floor for
+  // this amount and length). A borrower can choose to put down more only where
+  // the offer gives a discount for it; otherwise more deposit buys nothing.
+  const [manualDeposit, setManualDeposit] = useState(false);
+  const offersDepositDiscount = m.depositCreditBpsPerPoint > 0;
   // "idle" → "approving" → "approved" → "filling". Approve and fill are two
   // transactions over one writeContract, so the receipt handler has to know
   // which one it just watched confirm; a plain boolean would treat the
@@ -161,16 +181,6 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
   const termSeconds = Math.round(Number(termDays) * DAY);
   const depositBps = Math.round(Number(depositPct) * 100);
 
-  const depositAmount =
-    parsedPrincipal !== undefined && Number.isFinite(depositBps) && depositBps >= 0
-      ? (parsedPrincipal * BigInt(depositBps)) / 10000n
-      : undefined;
-
-  // The deposit percentage AS THE CONTRACT WILL SEE IT. fillMandate recomputes
-  // it as deposit * 10000 / principal, which after the rounding above can be a
-  // basis point below what was typed — and the APR is priced from that figure.
-  const effectiveDepositBps =
-    depositAmount !== undefined && parsedPrincipal ? Number((depositAmount * 10000n) / parsedPrincipal) : depositBps;
 
   // The protocol's own deposit floor, which is INDEPENDENT of the mandate's
   // minimum and usually higher at the long end. It scales with the square root
@@ -185,6 +195,28 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
     args: [parsedPrincipal ?? 0n, m.maxTier, BigInt(termSeconds || 0), true],
     query: { enabled: Boolean(parsedPrincipal) && termSeconds > 0 },
   });
+
+  // The minimum that applies, in basis points, rounded UP so the deposit it
+  // produces always meets the contracts' floor.
+  const floorBpsCeil =
+    tierFloor !== undefined && parsedPrincipal
+      ? Number((tierFloor * 10000n + parsedPrincipal - 1n) / parsedPrincipal)
+      : 0;
+  const requiredBps = Math.max(m.minDepositBps, floorBpsCeil);
+  const useManual = manualDeposit && offersDepositDiscount;
+
+  const depositAmount = !parsedPrincipal
+    ? undefined
+    : useManual
+    ? (Number.isFinite(depositBps) && depositBps >= 0 ? (parsedPrincipal * BigInt(depositBps)) / 10000n : undefined)
+    // Automatic: rounded up, so that fillMandate's own recomputation
+    // (deposit * 10000 / principal) never lands a basis point under the floor.
+    : (parsedPrincipal * BigInt(requiredBps) + 9999n) / 10000n;
+
+  // The deposit percentage AS THE CONTRACT WILL SEE IT. fillMandate recomputes
+  // it as deposit * 10000 / principal, and the APR is priced from that figure.
+  const effectiveDepositBps =
+    depositAmount !== undefined && parsedPrincipal ? Number((depositAmount * 10000n) / parsedPrincipal) : (useManual ? depositBps : requiredBps);
 
   const termValid = termSeconds >= m.minTermSeconds && termSeconds <= m.maxTermSeconds;
   const sizeValid =
@@ -260,23 +292,23 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
     : [];
 
   const reason = !parsedPrincipal
-    ? "Enter an amount to borrow."
+    ? "Enter how much you want to borrow."
     : parsedPrincipal > m.remaining
-    ? `Only ${formatTokenAmount(m.remaining, m.decimals)} ${m.symbol} of this mandate's capacity is left.`
+    ? `Only ${formatTokenAmount(m.remaining, m.decimals)} ${m.symbol} of this offer is left.`
     : parsedPrincipal > m.fillable
-    ? `Only ${formatTokenAmount(m.fillable, m.decimals)} ${m.symbol} is currently fillable.`
+    ? `Only ${formatTokenAmount(m.fillable, m.decimals)} ${m.symbol} is available right now.`
     : !sizeValid
-    ? "Amount is outside this mandate's bounds."
+    ? "The amount is outside what this offer lends."
     : !termValid
-    ? "Term is outside this mandate's bounds."
+    ? "The loan length is outside what this offer allows."
     : !meetsMandate
-    ? `Deposit must be at least ${m.minDepositBps / 100}%.`
+    ? `The deposit must be at least ${m.minDepositBps / 100}%.`
     : !meetsFloor
-    ? `A ${termDays}-day loan at this risk tier requires a ${floorPct}% deposit.`
+    ? `A ${termDays}-day loan at this risk level needs a deposit of at least ${floorPct}%.`
     : cannotAfford
-    ? `Your wallet holds ${formatTokenAmount(myBalance, m.decimals)} ${m.symbol}; this loan needs ${formatTokenAmount(payNow, m.decimals)} (deposit plus insurance premium).`
+    ? `Your wallet holds ${formatTokenAmount(myBalance, m.decimals)} ${m.symbol}; this loan needs ${formatTokenAmount(payNow, m.decimals)} now (deposit plus protection fee).`
     : previewCode !== undefined && previewCode !== 0
-    ? FILL_REASONS[previewCode] || "The contract would refuse this fill."
+    ? FILL_REASONS[previewCode] || "The contracts would refuse this loan."
     : null;
 
   async function fill() {
@@ -338,139 +370,163 @@ function MandateCard({ mandate: m, expanded, onToggle, contracts, publicClient, 
   }
 
   const expiresIn = m.expiry - chainNow;
+  const fromApr = previewMandateApr(m, m.minTermSeconds, m.minDepositBps);
+  const closes = expiresIn > 0 ? `closes in ${Math.floor(expiresIn / 3600)}h ${Math.floor((expiresIn % 3600) / 60)}m` : "closed";
+  const sym = m.symbol;
 
   return (
-    <div style={cardStyle}>
-      {/* A button, not a div with an onClick.
-          As a div it had no role, no tab stop, no focus ring and no keyboard
-          activation — so a keyboard user could not open a mandate, which is to
-          say could not borrow at all. It also gave no affordance that the card
-          did anything until you clicked it. */}
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        style={{
-          display: "flex", justifyContent: "space-between", alignItems: "center",
-          cursor: "pointer", width: "100%", background: "transparent",
-          border: "none", padding: 0, textAlign: "left", font: "inherit", color: "inherit",
-        }}
-      >
-        <div>
-          <p style={{ fontSize: 13, color: "var(--parch)", margin: "0 0 4px" }}>
-            {formatTokenAmount(m.fillable, m.decimals)} {m.symbol}{" "}
-            <span style={{ fontSize: 11, color: "var(--parch-dim)" }}>available now</span>
-          </p>
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "0 0 2px" }}>
-            {formatTokenAmount(m.remaining, m.decimals)} of {formatTokenAmount(m.totalCapacity, m.decimals)}{" "}
-            {m.symbol} capacity left · up to {formatTokenAmount(m.maxPrincipal, m.decimals)} per loan
-          </p>
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0 }}>
-            from {shortAddress(m.lender)} · {m.minTermSeconds / DAY}–{m.maxTermSeconds / DAY} days ·
-            min deposit {m.minDepositBps / 100}% · up to {m.maxTierLabel}
-          </p>
-        </div>
-        {/* Priced at the mandate's OWN advertised minimum deposit and shortest
-            term — the cheapest terms actually on offer. Showing minAprBps here
-            advertised a rate reachable only with a deposit several times the
-            stated minimum, which is the headline-rate trick this protocol has
-            no business playing. */}
-        <span style={{ fontSize: 11, color: "var(--brass)", border: "1px solid var(--brass)", borderRadius: 20, padding: "3px 9px" }}>
-          from {(previewMandateApr(m, m.minTermSeconds, m.minDepositBps) / 100).toFixed(2)}% APR
+    <div className={`bo-card${expanded ? " open" : ""}`}>
+      {/* A button, not a div with an onClick: a keyboard user must be able to
+          open an offer, which is to say to borrow at all. */}
+      <button type="button" onClick={onToggle} aria-expanded={expanded} className="bo-head">
+        <span className="bo-rate">
+          {/* Priced at the offer's OWN minimum deposit and shortest length —
+              the cheapest terms actually on offer, never a headline rate
+              reachable only with a far larger deposit. */}
+          <span className="bo-rate-from">from</span> {(fromApr / 100).toFixed(2)}% <span className="bo-rate-unit">a year</span>
         </span>
+        <span className="bo-terms">
+          Up to {formatTokenAmount(m.maxPrincipal, m.decimals)} {sym} per loan · {m.minTermSeconds / DAY}–{m.maxTermSeconds / DAY} days
+          {" · "}{m.maxTierLabel}{" · "}deposit from {m.minDepositBps / 100}%, more for longer loans
+        </span>
+        <span className="bo-meta">
+          <span className="bo-avail">{formatTokenAmount(m.fillable, m.decimals)} {sym} available now</span>
+          {" · "}from lender {shortAddress(m.lender)}{" · "}{closes}
+        </span>
+        <span className="bo-cta" aria-hidden="true">{expanded ? "Close" : "Take this offer"}</span>
       </button>
 
       {expanded && (
-        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--hairline)" }}>
-          <Row2>
-            <Field label={`Borrow (${m.symbol})`}>
-              <input value={principal} onChange={(e) => setPrincipal(e.target.value)} className="input" placeholder="0.0" />
-            </Field>
-            <Field label="Term (days)">
-              <input value={termDays} onChange={(e) => setTermDays(e.target.value)} className="input" />
-            </Field>
-            <Field label="Deposit (%)">
-              <input value={depositPct} onChange={(e) => setDepositPct(e.target.value)} className="input" />
-            </Field>
-          </Row2>
-
-          {/* Both axes are priced, so there is no corner to hunt for. A longer
-              term costs more; a larger deposit costs less. */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 5, margin: "4px 0 14px" }}>
-            <Line label="Rate at these terms" value={apr != null ? `${(apr / 100).toFixed(2)}% APR` : "—"} emphasis />
-            {depositAmount !== undefined && (
-              <Line label="Deposit you post" value={`${formatTokenAmount(depositAmount, m.decimals)} ${m.symbol}`} />
-            )}
-            {/* Shown always, not just on failure — the required deposit moves
-                with the term the borrower is choosing, and watching it climb
-                is the clearest available explanation of why. */}
-            {tierFloor !== undefined && tierFloor > 0n && (
-              <Line
-                label={`Required at ${termDays}d`}
-                value={`${formatTokenAmount(tierFloor, m.decimals)} ${m.symbol}${floorPct ? ` (${floorPct}%)` : ""}`}
-              />
-            )}
-            {premium !== undefined && (
-              <Line
-                label={`Insurance premium (${termDays}d${insuredWindowSeconds ? ` + ${formatDuration(insuredWindowSeconds)} cover after` : ""})`}
-                value={`${formatTokenAmount(premium, m.decimals)} ${m.symbol}`}
-              />
-            )}
-            {payNow !== undefined && (
-              <Line label="You pay now" value={`${formatTokenAmount(payNow, m.decimals)} ${m.symbol}`} emphasis />
-            )}
-            {agreedAprBps !== null && (
-              <Line label="Most you agree to pay" value={`${(agreedAprBps / 100).toFixed(2)}% APR`} />
-            )}
-            <Line
-              label="Mandate expires"
-              value={expiresIn > 0 ? `in ${Math.floor(expiresIn / 3600)}h ${Math.floor((expiresIn % 3600) / 60)}m` : "expired"}
-            />
-          </div>
-
-          {investRows.length > 0 && (
-            <div style={{ background: "var(--ink)", border: "1px solid var(--hairline)", borderRadius: 8, padding: "10px 12px", margin: "0 0 14px" }}>
-              <p style={{ fontSize: 12, color: "var(--parch)", margin: "0 0 6px", fontWeight: 600 }}>
-                How much of this loan you can invest
+        <div className="bo-body">
+          <div className="bo-grid">
+            <div>
+              <div className="ld-row3">
+                <div className="ld-field">
+                  <label className="ld-field-label" htmlFor={`bo-amt-${m.id}`}>How much ({sym})</label>
+                  <input id={`bo-amt-${m.id}`} value={principal} onChange={(e) => setPrincipal(e.target.value)} className="input" placeholder="0.0" inputMode="decimal" />
+                </div>
+                <div className="ld-field">
+                  <label className="ld-field-label" htmlFor={`bo-len-${m.id}`}>How long (days)</label>
+                  <input id={`bo-len-${m.id}`} value={termDays} onChange={(e) => setTermDays(e.target.value)} className="input" inputMode="numeric" />
+                </div>
+                {useManual && (
+                  <div className="ld-field">
+                    <label className="ld-field-label" htmlFor={`bo-dep-${m.id}`}>Deposit (% of the loan)</label>
+                    <input id={`bo-dep-${m.id}`} value={depositPct} onChange={(e) => setDepositPct(e.target.value)} className="input" inputMode="decimal" />
+                  </div>
+                )}
+              </div>
+              <p className="ld-hint">
+                This offer lends {formatTokenAmount(m.minPrincipal, m.decimals)}–{formatTokenAmount(m.maxPrincipal, m.decimals)} {sym}{" "}
+                for {m.minTermSeconds / DAY}–{m.maxTermSeconds / DAY} days.
               </p>
-              {investRows.map((r) => (
-                <Line key={r.label} label={`In ${r.label} assets (up to ${r.capPct}%)`} value={`${formatTokenAmount(r.amount, m.decimals)} ${m.symbol}`} />
-              ))}
-              <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "8px 0 0", lineHeight: 1.5 }}>
-                These share one limit: putting some into a riskier tier leaves less room for the
-                others. Whatever you do not invest stays in {m.symbol} in the vault, and you still
-                pay interest on the full amount borrowed — so borrow only what you plan to use.
-              </p>
+
+              {!useManual && (
+                <div className="bo-deposit">
+                  <span className="bo-deposit-label">
+                    Your deposit{parsedPrincipal ? ` for ${termDays} day${Number(termDays) === 1 ? "" : "s"}` : ""}{" "}
+                    <InfoTip label="How your deposit is set">
+                      Set automatically to the minimum that applies. Two minimums apply to every loan and the
+                      higher one wins: the lender's ({m.minDepositBps / 100}% for this offer), and the
+                      contracts' own, which can't be lowered. The contracts' minimum is sized to absorb a large
+                      price fall in the assets you may buy, so it rises with the loan's length and with the
+                      risk level.
+                    </InfoTip>
+                  </span>
+                  <span className="bo-deposit-value mono">
+                    {parsedPrincipal
+                      ? `${(effectiveDepositBps / 100).toFixed(1)}% · ${formatTokenAmount(depositAmount, m.decimals)} ${sym}`
+                      : `from ${m.minDepositBps / 100}% of the loan`}
+                  </span>
+                </div>
+              )}
+              {offersDepositDiscount && (
+                <button
+                  type="button"
+                  className="ld-link"
+                  style={{ marginTop: 8 }}
+                  onClick={() => {
+                    if (!manualDeposit) setDepositPct(String((requiredBps / 100).toFixed(2)));
+                    setManualDeposit((v) => !v);
+                  }}
+                >
+                  {useManual ? "Use the minimum deposit" : "Put down more for a lower rate"}
+                </button>
+              )}
+              {useManual && (
+                <p className="ld-hint">
+                  The minimum for {termDays} days is {(requiredBps / 100).toFixed(1)}%. Each extra 1% above it takes{" "}
+                  {m.depositCreditBpsPerPoint / 100}% a year off the rate.
+                </p>
+              )}
+
+              {investRows.length > 0 && (
+                <div className="bo-invest">
+                  <p className="ld-summary-label" style={{ marginBottom: 6 }}>
+                    How much of this loan you can invest{" "}
+                    <InfoTip label="The investment limit">
+                      These share one limit: putting some into a riskier level leaves less room for the
+                      others. Whatever you do not invest stays in {sym} in the vault, and you still pay
+                      interest on the full amount borrowed, so borrow only what you plan to use.
+                    </InfoTip>
+                  </p>
+                  {investRows.map((r) => (
+                    <SumLine key={r.label} label={`In ${r.label} assets (up to ${r.capPct}%)`} value={`${formatTokenAmount(r.amount, m.decimals)} ${sym}`} />
+                  ))}
+                </div>
+              )}
             </div>
-          )}
 
-          <ActionButton
-            label={approving ? "Confirm fill" : "Approve and fill"}
-            primary={reason === null}
-            disabled={reason !== null}
-            disabledReason={reason || ""}
-            loading={isPending || isConfirming}
-            onClick={approving ? confirmFill : fill}
-          />
+            <aside className="ld-summary bo-summary" aria-label="Your loan">
+              <p className="ld-summary-kicker">Your loan</p>
+              <div className="ld-summary-block" style={{ borderTop: "none", paddingTop: 0 }}>
+                <SumLine label="Rate at these terms" value={apr != null ? `${(apr / 100).toFixed(2)}% a year` : "—"} emphasis />
+                {depositAmount !== undefined && (
+                  <SumLine label="Deposit you put down" value={`${formatTokenAmount(depositAmount, m.decimals)} ${sym}`} />
+                )}
+                {premium !== undefined && (
+                  <SumLine label="Protection fee (not refunded)" value={`${formatTokenAmount(premium, m.decimals)} ${sym}`} />
+                )}
+                {payNow !== undefined && (
+                  <SumLine label="You pay now" value={`${formatTokenAmount(payNow, m.decimals)} ${sym}`} emphasis />
+                )}
+                {agreedAprBps !== null && (
+                  <SumLine label="The most you agree to pay" value={`${(agreedAprBps / 100).toFixed(2)}% a year`} />
+                )}
+              </div>
+              <p className="ld-hint" style={{ margin: 0 }}>
+                Your deposit comes back when the loan closes, less any loss.{" "}
+                {premium !== undefined && insuredWindowSeconds ? (
+                  <InfoTip label="The protection fee">
+                    Paid into the protection reserve that stands behind the lender. It covers the {termDays} days
+                    plus {formatDuration(insuredWindowSeconds)} after the end date, and is not refunded.
+                  </InfoTip>
+                ) : null}
+              </p>
 
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: "10px 0 0", lineHeight: 1.5 }}>
-            Filling moves everything in one transaction — the lender's principal, your
-            deposit and the insurance premium. Either all of it settles or none of it does.
-          </p>
+              <ActionButton
+                label={approving ? "Confirm and take the loan" : "Approve and take offer"}
+                primary={reason === null}
+                disabled={reason !== null}
+                disabledReason={reason || ""}
+                loading={isPending || isConfirming}
+                onClick={approving ? confirmFill : fill}
+              />
+              <p className="ld-hint" style={{ margin: 0 }}>
+                Two steps in your wallet: approve the payment, then confirm. The loan, your deposit and the
+                fee then move in one transaction: all of it, or none of it.
+              </p>
 
-          {reverted && !error && (
-            <p style={{ fontSize: 12, color: "var(--brick)", marginTop: 8 }}>
-              The transaction was mined but reverted — nothing moved. The rate may have
-              risen above the one you agreed to, the mandate may have filled up, or the
-              lender's allowance may have been withdrawn since this quote was read.
-            </p>
-          )}
-
-          {error && (
-            <p style={{ fontSize: 12, color: "var(--brick)", marginTop: 8 }}>
-              {error.shortMessage || error.message}
-            </p>
-          )}
+              {reverted && !error && (
+                <p className="ld-hint bad" style={{ margin: 0 }}>
+                  The transaction went through but was refused by the contracts, so nothing moved. The rate may
+                  have risen above the one you agreed to, the offer may have been fully lent, or the lender may
+                  have withdrawn their funds since this quote was read.
+                </p>
+              )}
+              {error && <p className="ld-hint bad" style={{ margin: 0 }}>{error.shortMessage || error.message}</p>}
+            </aside>
+          </div>
         </div>
       )}
     </div>
@@ -489,46 +545,19 @@ function tryParse(v, decimals) {
   }
 }
 
-function Line({ label, value, emphasis }) {
+function SumLine({ label, value, emphasis }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-      <span style={{ fontSize: 11, color: "var(--parch-dim)" }}>{label}</span>
-      <span className="mono" style={{
-        fontSize: emphasis ? 13 : 12,
-        color: emphasis ? "var(--brass)" : "var(--parch-dim)",
-        fontWeight: emphasis ? 600 : 400,
-      }}>
-        {value}
-      </span>
+    <div className="ld-sumline">
+      <span>{label}</span>
+      <span className={`mono${emphasis ? " em" : ""}`}>{value}</span>
     </div>
   );
-}
-
-function Field({ label, children }) {
-  return (
-    <div style={{ marginBottom: 12, flex: 1 }}>
-      <label style={{ fontSize: 12, color: "var(--parch-dim)", display: "block", marginBottom: 6 }}>{label}</label>
-      {children}
-    </div>
-  );
-}
-
-function Row2({ children }) {
-  return <div className="row2">{children}</div>;
 }
 
 function EmptyState({ message }) {
   return (
-    <div style={{ background: "var(--panel)", borderRadius: 10, border: "1px solid var(--hairline)", padding: "24px 20px", textAlign: "center" }}>
-      <p style={{ fontSize: 13, color: "var(--parch-dim)", margin: 0, lineHeight: 1.6 }}>{message}</p>
+    <div className="card" style={{ textAlign: "center", padding: "24px 22px" }}>
+      <p className="note" style={{ fontSize: 14, margin: 0, lineHeight: 1.6 }}>{message}</p>
     </div>
   );
 }
-
-const cardStyle = {
-  background: "var(--panel)",
-  borderRadius: "var(--radius)",
-  border: "1px solid var(--hairline)",
-  padding: "16px 18px",
-};
-

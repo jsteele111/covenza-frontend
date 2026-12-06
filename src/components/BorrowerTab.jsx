@@ -22,6 +22,9 @@ import { KycGate } from "./KycGate.jsx";
 import { UnclaimedBanner } from "./HistoryPage.jsx";
 import { Link } from "react-router-dom";
 import { formatTokenAmount } from "../utils/format.js";
+import { InfoTip } from "./InfoTip.jsx";
+import "../lend.css";
+import "../borrow.css";
 
 // abis.js already exports pre-parsed ABIs — do not re-wrap in parseAbi().
 const erc20Abi = ERC20_ABI;
@@ -64,6 +67,11 @@ function tryParseUnits(value, decimals) {
  *   minAmountOut on a swap is still the borrower's own slippage protection,
  *   enforced on-chain; the lens provides the TWAP reference and the vault's own
  *   acceptance floor so it is not a guess.
+ *
+ * December 2026 (partner review), stage 1: a heading and a three-step tracker
+ * (identity check, choose an offer, manage your loan) on every state, the new
+ * identity check (KycGate) and offers board (MandateBoard), and the borrower's
+ * own risk panel (BRD REG-4). Stage 2 redoes managing a loan.
  */
 export function BorrowerTab() {
   const { address, isConnected } = useAccount();
@@ -303,7 +311,7 @@ export function BorrowerTab() {
   }
 
   if (elig.eligible === undefined) {
-    return <EmptyState message="Checking eligibility..." />;
+    return <EmptyState message="Checking this wallet's identity check…" />;
   }
 
   if (!vaultsLoaded) {
@@ -315,10 +323,12 @@ export function BorrowerTab() {
   // would hide its deadline. Only a wallet with nothing open is stopped here.
   if (!elig.eligible && vaultList.length === 0) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="br">
+        <BorrowHeader step={1} />
         <UnclaimedBanner address={address} />
         <KycGate address={address} role="borrower" onEligible={elig.refetch} />
         {hasClosedLoans && <HistoryLink />}
+        <BorrowerRisks />
       </div>
     );
   }
@@ -329,7 +339,8 @@ export function BorrowerTab() {
   // fills them.
   if (!vault) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="br">
+        <BorrowHeader step={2} />
         {justClosed && (
           <div className="notice-bar" role="status" style={{ borderColor: "rgba(134,173,145,0.45)", background: "rgba(134,173,145,0.08)" }}>
             <span>Your loan has closed. Its outcome, and anything waiting to be claimed, is in loan history.</span>
@@ -338,17 +349,21 @@ export function BorrowerTab() {
         )}
         <UnclaimedBanner address={address} />
         <EligibleBadge elig={elig} />
-        {hasClosedLoans && !justClosed && <HistoryLink />}
-        <div>
-          <p style={{ fontSize: 13, fontWeight: 600, color: "var(--parch)", margin: "0 0 4px" }}>
-            Available mandates
-          </p>
-          <p style={{ fontSize: 12, color: "var(--parch-dim)", margin: 0, lineHeight: 1.5 }}>
-            Lenders publish terms they will accept. Pick one, choose your size, term and
-            deposit, and the loan opens in a single transaction.
-          </p>
-        </div>
-        <MandateBoard onFilled={onFilled} />
+        <section className="br-section" aria-labelledby="br-offers-title">
+          <div className="br-section-head">
+            <div>
+              <p className="ld-section-kicker">Step 2</p>
+              <h2 id="br-offers-title" className="ld-section-title">Choose an offer</h2>
+              <p className="br-section-sub">
+                Lenders post the terms they'll accept. Pick one, choose how much, how long and your
+                deposit, and the loan opens in one step. Cheapest first.
+              </p>
+            </div>
+            {hasClosedLoans && !justClosed && <HistoryLink />}
+          </div>
+          <MandateBoard onFilled={onFilled} />
+        </section>
+        <BorrowerRisks />
       </div>
     );
   }
@@ -422,8 +437,24 @@ export function BorrowerTab() {
   const hasPoolBlocked = [...unavailableTargets.values()].includes("pool");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div className="br br-loan">
+      <BorrowHeader step={3} />
       <UnclaimedBanner address={address} />
+      {/* December 2026: a borrower with an open loan can still take another
+          (the contracts allow several), so the offers are here too. Before,
+          they appeared only when no loan was open. */}
+      {elig.eligible && (
+        <details className="br-another">
+          <summary>
+            <span className="br-another-title">Take another loan</span>
+            <span className="br-another-sub">See the open lending offers. A new loan opens in its own vault, separate from this one.</span>
+          </summary>
+          <div className="br-another-body">
+            <MandateBoard onFilled={onFilled} />
+          </div>
+        </details>
+      )}
+
       {!elig.eligible && (
         <div style={{ ...cardStyle, borderColor: "var(--brick)" }}>
           <p style={{ fontSize: 12, color: "var(--brick)", margin: 0, lineHeight: 1.6 }}>
@@ -635,7 +666,52 @@ export function BorrowerTab() {
         role="borrower"
         onDone={() => { refetchVaultData(); refetchVaultList(); refetchVaultStatuses(); refetchHeldAssets(); }}
       />
+
+      <BorrowerRisks />
     </div>
+  );
+}
+
+const BORROW_STEPS = ["Identity check", "Choose an offer", "Manage your loan"];
+
+/** The page heading and where the borrower is in the journey. */
+function BorrowHeader({ step }) {
+  return (
+    <header className="br-head">
+      <p className="ld-kicker">Trading Vault · Borrow</p>
+      <h1 className="ld-title">Borrow on the Trading Vault</h1>
+      <p className="ld-sub">
+        Borrow with a deposit well below the loan. The money goes into a vault that can only buy
+        approved assets, and nothing is liquidated mid-term.
+      </p>
+      <ol className="br-tracker" aria-label="Your progress">
+        {BORROW_STEPS.map((label, i) => {
+          const n = i + 1;
+          const state = n < step ? "done" : n === step ? "now" : "next";
+          return (
+            <li key={label} className={`br-track ${state}`} aria-current={state === "now" ? "step" : undefined}>
+              <span className="br-track-n" aria-hidden="true">{state === "done" ? "\u2713" : n}</span>
+              {label}
+            </li>
+          );
+        })}
+      </ol>
+    </header>
+  );
+}
+
+/** The borrower's own risk disclosure (BRD REG-4). Never animated. */
+function BorrowerRisks() {
+  return (
+    <section className="ld-risk" aria-labelledby="br-risk-title">
+      <h2 id="br-risk-title" className="ld-subtitle">What you risk as a borrower</h2>
+      <ul>
+        <li>Your deposit takes any loss first, and can be lost entirely.</li>
+        <li>The protection fee is paid when the loan opens and is not refunded.</li>
+        <li>You pay interest on the full amount borrowed, invested or not.</li>
+        <li>If the loan isn't closed in time after its end date, anyone may close it for a small reward, taken from what you get back.</li>
+      </ul>
+    </section>
   );
 }
 
@@ -800,7 +876,7 @@ function AssetSwitcher({ assets, chainId, value, onChange, unavailable }) {
 /** Points to the History page, where closed loans now live. */
 function HistoryLink() {
   return (
-    <p className="note" style={{ margin: 0 }}>
+    <p className="note" style={{ margin: 0, fontSize: 13.5 }}>
       Your closed loans are in <Link to="/history">loan history</Link>.
     </p>
   );
@@ -879,9 +955,9 @@ function EligibleBadge({ elig }) {
     >
       <span style={{ color: "var(--sage)", fontSize: 13 }}>&#10003;</span>
       <div>
-        <span style={{ fontSize: 12, color: "var(--parch)" }}>Eligible — you can borrow</span>
+        <span style={{ fontSize: 13, color: "var(--parch)", fontWeight: 600 }}>Identity check passed: you can borrow</span>
         <span style={{ fontSize: 11, color: daysLeft !== null && daysLeft < 14 ? "var(--brick)" : "var(--parch-dim)" }}>
-          {elig.manual ? " · granted by the operator" : issuer ? ` · attested by ${issuer.name}` : ""}
+          {elig.manual ? " · granted by the operator" : issuer ? ` · checked by ${issuer.name}` : ""}
           {daysLeft !== null ? ` · valid ${daysLeft} more day${daysLeft === 1 ? "" : "s"}` : ""}
         </span>
       </div>
