@@ -46,7 +46,7 @@ const PRODUCTS = [
     key: "plan",
     name: "Purchase Plan",
     line: "Buy crypto with a down payment and pay the rest in instalments.",
-    status: { kind: "next", text: "Overview and Lend live · Buy next" },
+    status: { kind: "live", text: "Live demo · Sepolia" },
     art: <ArtPlan />,
   },
   {
@@ -239,13 +239,21 @@ function PlanPanel() {
             body="Post an offer at your own rate and follow each plan you fund. Your money stays in your wallet until a plan starts."
             meta="Demo access"
           />
+          <RoleLink
+            to="/plan/buy"
+            icon={IconUserCheck}
+            title="Try it as a buyer"
+            body="Start a plan with a down payment, then pay each instalment or pay it off early."
+            meta="Demo access"
+          />
         </div>
         <div>
           <ComingList
-            title="Coming next"
+            title="What you can try"
             items={[
-              "Buy: start a plan, pay each instalment, or pay it off early",
-              "See what happens if a payment is missed, and who is paid first",
+              "Post an offer at your own rate, and follow each plan it funds",
+              "Start a plan: see exactly what you pay today and when each instalment is due",
+              "Pay instalments or pay off early, and receive the asset at the end",
             ]}
           />
           <div className="dh-aside" style={{ marginTop: 16 }}>

@@ -7,6 +7,7 @@ import { PartnerHome } from "./components/PartnerHome.jsx";
 import { ProductBar, NetworkGate } from "./components/ProductBar.jsx";
 import { PlanOverview } from "./components/plan/PlanOverview.jsx";
 import { PlanLend } from "./components/plan/PlanLend.jsx";
+import { PlanBuy } from "./components/plan/PlanBuy.jsx";
 import { PLAN_CHAIN_ID } from "./config/purchasePlan.js";
 import { ContactButton } from "./components/ContactDialog.jsx";
 import { TestnetBar, SiteHeader, SiteFooter } from "./components/SiteChrome.jsx";
@@ -187,6 +188,21 @@ function Shell() {
                   overviewTo="/plan"
                 >
                   <RouteErrorBoundary><PlanLend /></RouteErrorBoundary>
+                </GuardedRoute>
+              }
+            />
+            <Route
+              path="/plan/buy"
+              element={
+                <GuardedRoute
+                  allowed={isConnected}
+                  isLoading={false}
+                  title="Connect a wallet to buy"
+                  reason="Use Connect Wallet at the top right, on the Sepolia test network. Buying in the demo needs a test wallet with a little Sepolia ETH for fees and an identity check. If you don't have one yet, request demo access and we'll set it up."
+                  offerAccess
+                  overviewTo="/plan"
+                >
+                  <RouteErrorBoundary><PlanBuy /></RouteErrorBoundary>
                 </GuardedRoute>
               }
             />

@@ -258,6 +258,9 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
           <NavLink to="/plan/lend" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
             Lend
           </NavLink>
+          <NavLink to="/plan/buy" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+            Buy
+          </NavLink>
           {items.some((item) => item.siteWide) && <div className="drawer-section-label">Admin</div>}
           {items.filter((item) => item.siteWide).map((item) => (
             <NavLink

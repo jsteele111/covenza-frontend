@@ -82,9 +82,9 @@ export function PlanOverview() {
 
       <section className="pp-next">
         <p className="pp-next-text">
-          <strong>Try it yourself.</strong> <Link to="/plan/lend">Lend</Link> with test tokens on Sepolia:
-          post an offer and follow each plan you fund. The Buy page is being added next. You'll need demo
-          access, explained on <Link to="/app">the Demo Homepage</Link>.
+          <strong>Try it yourself</strong> with test tokens on Sepolia: <Link to="/plan/lend">lend</Link> by
+          posting an offer, or <Link to="/plan/buy">buy</Link> by starting a plan. You'll need demo access,
+          explained on <Link to="/app">the Demo Homepage</Link>.
         </p>
       </section>
 
