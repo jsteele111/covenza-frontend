@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useBlock, useReadContracts } from "wagmi";
+import { useBalance, useBlock, useReadContract, useReadContracts } from "wagmi";
 import {
   PLAN, PLAN_CASH, PLAN_ASSETS, PLAN_FEEDS, PLAN_CHAIN_ID,
   PLAN_FACTORY_ABI, PLAN_LENS_ABI, PLAN_SETTINGS_ABI, PLAN_PRICE_ROUTER_ABI,
-  PLAN_REGISTRY_ABI, PLAN_TEST_FEED_ABI,
+  PLAN_REGISTRY_ABI, PLAN_TEST_FEED_ABI, PLAN_TEST_TOKEN_ABI, PLAN_KYC_ABI, PLAN_VAULT_ABI,
 } from "../config/purchasePlan.js";
 
 /**
@@ -124,4 +124,96 @@ export function instalmentSchedule(loan, aprBps, count, intervalSeconds) {
     balance -= principal;
   }
   return out;
+}
+
+/**
+ * One wallet's side of the Purchase Plan: its test balances, what it has
+ * approved the factory to draw, and whether it passes the identity check as
+ * a lender and as a buyer (the claims are read from the factory).
+ */
+export function usePlanWallet(address, buyerClaims, lenderClaims) {
+  const asset = PLAN_ASSETS[0];
+  const ready = Boolean(address);
+  const { data, refetch, isLoading } = useReadContracts({
+    contracts: [
+      { chainId, address: PLAN_CASH.address, abi: PLAN_TEST_TOKEN_ABI, functionName: "balanceOf", args: [address] },
+      { chainId, address: PLAN_CASH.address, abi: PLAN_TEST_TOKEN_ABI, functionName: "allowance", args: [address, PLAN.planFactory] },
+      { chainId, address: asset.address, abi: PLAN_TEST_TOKEN_ABI, functionName: "balanceOf", args: [address] },
+      { chainId, address: PLAN.kycRegistry, abi: PLAN_KYC_ABI, functionName: "isEligible", args: [address, buyerClaims ?? 0n] },
+      { chainId, address: PLAN.kycRegistry, abi: PLAN_KYC_ABI, functionName: "isEligible", args: [address, lenderClaims ?? 0n] },
+    ],
+    query: { enabled: ready && buyerClaims !== undefined && lenderClaims !== undefined, refetchInterval: 20000 },
+  });
+  const { data: eth, refetch: refetchEth } = useBalance({ address, chainId, query: { enabled: ready, refetchInterval: 30000 } });
+  const r = (i) => data?.[i]?.status === "success" ? data[i].result : undefined;
+  return {
+    isLoading,
+    cash: r(0),
+    allowance: r(1),
+    assetBalance: r(2),
+    buyerEligible: buyerClaims === 0n ? true : r(3),
+    lenderEligible: lenderClaims === 0n ? true : r(4),
+    eth: eth?.value,
+    refetch: () => { refetch(); refetchEth(); },
+  };
+}
+
+/**
+ * Every plan a wallet has lent to or bought, as the lens sees it now, with
+ * anything it can collect and, for a plan sold after a default, how the sale
+ * was shared out.
+ *
+ * @param role  "lender" or "buyer"
+ */
+export function usePlansFor(address, role) {
+  const { data: vaults, refetch: refetchList } = useReadContract({
+    chainId,
+    address: PLAN.planFactory,
+    abi: PLAN_FACTORY_ABI,
+    functionName: role === "lender" ? "plansByLender" : "plansByBuyer",
+    args: [address],
+    query: { enabled: Boolean(address), refetchInterval: 20000 },
+  });
+  const list = vaults || [];
+  const { data, refetch, isLoading } = useReadContracts({
+    contracts: list.flatMap((v) => [
+      { chainId, address: PLAN.planLens, abi: PLAN_LENS_ABI, functionName: "plan", args: [v] },
+      { chainId, address: PLAN.planLens, abi: PLAN_LENS_ABI, functionName: "claimable", args: [v, address] },
+      { chainId, address: v, abi: PLAN_VAULT_ABI, functionName: "sale" },
+    ]),
+    query: { enabled: list.length > 0, refetchInterval: 20000 },
+  });
+  const plans = list.map((vault, i) => {
+    const get = (k) => data?.[i * 3 + k]?.status === "success" ? data[i * 3 + k].result : undefined;
+    const c = get(1);
+    const s = get(2);
+    return {
+      vault,
+      view: get(0),
+      claimable: c ? { inCash: c[0], inAsset: c[1], held: c[2] } : undefined,
+      sale: s ? { soldFor: s[0], owedToLender: s[1], lenderFromSale: s[2], reserveDrawn: s[3], bounty: s[4], protocolFee: s[5], buyerReceived: s[6] } : undefined,
+    };
+  }).reverse();   // newest first
+  return {
+    isLoading: isLoading || (Boolean(address) && vaults === undefined),
+    plans,
+    refetch: () => { refetchList(); refetch(); },
+  };
+}
+
+/**
+ * Where a plan stands, in a word, for the coloured edge and the chip:
+ *   ok    on time       act   late, in the grace period
+ *   bad   in default    done  closed (paid off, sold, or paid in the asset)
+ */
+export function planStanding(view, now) {
+  if (!view) return { tone: "wait", label: "Loading" };
+  const st = Number(view.state);
+  if (st === 2) return { tone: "done", label: "Paid off" };
+  if (st === 3) return { tone: "done", label: "Sold after a missed payment" };
+  if (st === 4) return { tone: "done", label: "Lender paid in the asset" };
+  if (st !== 1) return { tone: "wait", label: "Not started" };
+  if (view.inDefault) return { tone: "bad", label: "In default: can be sold" };
+  if (now > Number(view.nextDue)) return { tone: "act", label: "Late: in the grace period" };
+  return { tone: "ok", label: "On time" };
 }

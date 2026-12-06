@@ -47,10 +47,11 @@ export const PRODUCT_PAGES = {
     network: "Sepolia",
     chainIds: [PLAN_CHAIN_ID],
     switchTo: PLAN_CHAIN_ID,
-    paths: ["/plan"],
+    paths: ["/plan", "/plan/lend"],
     openPaths: ["/plan"],
     links: [
       { to: "/plan", label: "Overview", end: true },
+      { to: "/plan/lend", label: "Lend" },
     ],
     walletLinks: [],
   },

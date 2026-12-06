@@ -56,6 +56,14 @@ export function duration(seconds) {
   return "under a minute";
 }
 
+/** How often instalments fall due: "a day", "a week", or "every 3 days". */
+export function everyWords(seconds) {
+  const s = Number(seconds);
+  if (s === 86400) return "one a day";
+  if (s === 7 * 86400) return "one a week";
+  return `one every ${duration(s)}`;
+}
+
 /** A date and time in the viewer's own time zone. */
 export function when(seconds) {
   if (!seconds) return "—";

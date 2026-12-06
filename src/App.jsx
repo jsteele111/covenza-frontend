@@ -6,6 +6,7 @@ import { VisitorLanding } from "./components/VisitorLanding.jsx";
 import { PartnerHome } from "./components/PartnerHome.jsx";
 import { ProductBar, NetworkGate } from "./components/ProductBar.jsx";
 import { PlanOverview } from "./components/plan/PlanOverview.jsx";
+import { PlanLend } from "./components/plan/PlanLend.jsx";
 import { PLAN_CHAIN_ID } from "./config/purchasePlan.js";
 import { ContactButton } from "./components/ContactDialog.jsx";
 import { TestnetBar, SiteHeader, SiteFooter } from "./components/SiteChrome.jsx";
@@ -174,6 +175,21 @@ function Shell() {
               path="/plan"
               element={<RouteErrorBoundary><PlanOverview /></RouteErrorBoundary>}
             />
+            <Route
+              path="/plan/lend"
+              element={
+                <GuardedRoute
+                  allowed={isConnected}
+                  isLoading={false}
+                  title="Connect a wallet to lend"
+                  reason="Use Connect Wallet at the top right, on the Sepolia test network. Lending in the demo needs a test wallet with a little Sepolia ETH for fees and an identity check. If you don't have one yet, request demo access and we'll set it up."
+                  offerAccess
+                  overviewTo="/plan"
+                >
+                  <RouteErrorBoundary><PlanLend /></RouteErrorBoundary>
+                </GuardedRoute>
+              }
+            />
             {/* Unknown addresses go to the partner home. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -232,7 +248,7 @@ function DeploymentHealthBanner() {
   );
 }
 
-function GuardedRoute({ allowed, isLoading, title, reason, offerAccess, children }) {
+function GuardedRoute({ allowed, isLoading, title, reason, offerAccess, overviewTo, children }) {
   // Roles arrive from chain reads, so on a cold load into a deep link they
   // are briefly empty. Redirecting on that transient state bounced anyone
   // who opened /lender directly — a refresh, a bookmark, a shared link —
@@ -269,8 +285,8 @@ function GuardedRoute({ allowed, isLoading, title, reason, offerAccess, children
               subject="Covenza demo access"
             />
           )}
-          <Link to="/dashboard" className="btn btn-auto">
-            See the dashboard, no wallet needed
+          <Link to={overviewTo || "/dashboard"} className="btn btn-auto">
+            {overviewTo ? "See the overview, no wallet needed" : "See the dashboard, no wallet needed"}
           </Link>
         </div>
       </div>

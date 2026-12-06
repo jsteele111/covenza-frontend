@@ -5,7 +5,7 @@ import {
   PLAN, PLAN_CASH, PLAN_FEEDS, REVOKED_POLICY_TEXT, etherscanAddress,
 } from "../../config/purchasePlan.js";
 import { InfoTip } from "../InfoTip.jsx";
-import { PlanBadge, fmtCash, fmtAsset, pct, duration, claimWords } from "./planFormat.jsx";
+import { PlanBadge, fmtCash, fmtAsset, pct, duration, everyWords, claimWords } from "./planFormat.jsx";
 import "../../dashboard.css";
 import "../../plan.css";
 
@@ -82,9 +82,9 @@ export function PlanOverview() {
 
       <section className="pp-next">
         <p className="pp-next-text">
-          <strong>Try it yourself.</strong> Lend or buy with test tokens on Sepolia. The Lend and Buy
-          pages are being added next; until then,{" "}
-          <Link to="/app">the Demo Homepage</Link> explains how to get demo access.
+          <strong>Try it yourself.</strong> <Link to="/plan/lend">Lend</Link> with test tokens on Sepolia:
+          post an offer and follow each plan you fund. The Buy page is being added next. You'll need demo
+          access, explained on <Link to="/app">the Demo Homepage</Link>.
         </p>
       </section>
 
@@ -224,7 +224,7 @@ function WorkedExample({ o }) {
 
 /** The life of a plan, in four steps. */
 function HowItWorks({ t }) {
-  const every = t ? duration(Number(t.instalmentInterval)) : "a set period";
+  const every = t ? everyWords(t.instalmentInterval) : "one each period";
   const steps = [
     {
       title: "A lender posts an offer",
@@ -236,7 +236,7 @@ function HowItWorks({ t }) {
     },
     {
       title: "The buyer pays instalments",
-      text: `${t ? Number(t.instalmentCount) : "A set number of"} instalments, one every ${every}. Paying off early is allowed at any time and saves interest.`,
+      text: `${t ? Number(t.instalmentCount) : "A set number of"} instalments, ${every}. Paying off early is allowed at any time and saves interest.`,
       info: (
         <InfoTip label="Who can pay">
           Only the buyer's own wallet can pay, the one that passed the identity check. Each payment goes

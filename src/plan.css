@@ -54,3 +54,55 @@
   .pp-table th:nth-child(3), .pp-table td:nth-child(3),
   .pp-table th:nth-child(4), .pp-table td:nth-child(4) { display: none; }
 }
+
+/* ---- Lend and Buy pages ------------------------------------------------- */
+
+/* The test wallet */
+.pp-wallet { display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 18px 22px; }
+.pp-wallet-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; }
+.pp-wallet-label { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--parch-dim); margin: 0 0 2px; }
+.pp-wallet-value { font-size: 16px; color: var(--parch); margin: 0; font-variant-numeric: tabular-nums; }
+.pp-wallet-value.bad { color: var(--brick); font-weight: 600; }
+.pp-wallet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--hairline); padding-top: 14px; }
+.pp-wallet-note { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin: 0; }
+.pp-wallet-note.bad { color: var(--brick); }
+
+/* Identity, passed */
+.pp-id { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: -24px 0 0; }
+.pp-id.ok { color: var(--sage); }
+
+/* Fields and transaction status */
+.pp-field-hint { font-size: 12.5px; color: var(--parch-dim); }
+.pp-field-hint.bad { color: var(--brick); }
+.pp-tx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; line-height: 1.5; color: var(--parch-dim); margin: 0; }
+.pp-tx.ok { color: var(--sage); }
+.pp-tx.bad { color: var(--brick); }
+.pp-txlink { display: inline-flex; align-items: center; gap: 4px; color: var(--brass-hi); text-decoration: none; }
+.pp-txlink:hover { text-decoration: underline; }
+
+/* A warning with its fix beside it */
+.pp-inline-warn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 18px; border-radius: var(--radius-sm); border: 1px solid rgba(201, 164, 107, 0.5); background: rgba(184, 146, 90, 0.08); font-size: 13.5px; line-height: 1.6; color: var(--parch-dim); }
+
+/* Offer cards and plan cards: a coloured left edge for where each stands */
+.ld-live-card[class*="pp-edge-"] { border-left: 4px solid var(--sage); }
+.ld-live-card.pp-edge-act { border-left-color: var(--brass); }
+.ld-live-card.pp-edge-wait { border-left-color: var(--parch-dim); }
+.ld-chip.bad { color: var(--brick); border-color: rgba(207, 107, 93, 0.6); background: rgba(207, 107, 93, 0.10); }
+.ld-chip.done { color: var(--slate); border-color: var(--hairline); }
+.ld-loan.status-bad { border-left-color: var(--brick); background: linear-gradient(90deg, rgba(207, 107, 93, 0.08), var(--panel) 40%); }
+.ld-loan.status-done { border-left-color: var(--slate); }
+
+/* Inside a plan card */
+.pp-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 20px; margin: 0; }
+.pp-facts dt { font-size: 12.5px; color: var(--parch-dim); margin: 0 0 2px; }
+.pp-facts dd { margin: 0; font-size: 14px; color: var(--parch); }
+.pp-act { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-top: 1px solid var(--hairline); padding-top: 12px; }
+.pp-act-text { font-size: 13.5px; line-height: 1.6; color: var(--parch-dim); margin: 0; }
+.pp-act-text strong { color: var(--parch); }
+.pp-confirm { border: 1px solid rgba(207, 107, 93, 0.5); border-radius: var(--radius-sm); background: rgba(207, 107, 93, 0.06); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.pp-confirm p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--parch); }
+.pp-confirm-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 760px) {
+  .pp-wallet-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
