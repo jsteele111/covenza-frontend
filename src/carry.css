@@ -1,0 +1,49 @@
+/*
+ * The Carry + walkthrough, December 2026. See components/carry/.
+ * Reuses the dashboard's sections (dashboard.css), the Lend page's example
+ * layout (lend.css) and the Purchase Plan's badge (plan.css); these are the
+ * pieces only Carry + needs, scoped under .cy.
+ */
+
+/* The flow diagram, drawn in code */
+.cy-diagram { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--panel); padding: 22px 24px; }
+.cy-diagram svg { display: block; width: 100%; height: auto; }
+.cy-node rect { fill: var(--panel-2); stroke: var(--hairline); stroke-width: 1.5; }
+.cy-vault rect { fill: rgba(184, 146, 90, 0.10); stroke: var(--brass); }
+.cy-good rect { stroke: var(--sage); }
+.cy-node-title { fill: var(--parch); font-family: var(--font-sans); font-size: 17px; font-weight: 600; text-anchor: middle; }
+.cy-node-sub { fill: var(--parch-dim); font-family: var(--font-sans); font-size: 13.5px; text-anchor: middle; }
+.cy-em { fill: var(--brass-hi); font-weight: 600; }
+.cy-arrowhead { fill: var(--brass); }
+.cy-flow { fill: none; stroke: var(--brass); stroke-width: 2; stroke-dasharray: 6 6; animation: cy-flow 1.6s linear infinite; }
+.cy-flow-late { stroke: var(--sage); }
+@keyframes cy-flow { to { stroke-dashoffset: -24; } }
+@media (prefers-reduced-motion: reduce) {
+  .cy-flow { animation: none; }
+}
+
+/* The closing call to action */
+.cy-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.cy-next .pp-next-text { flex: 1 1 420px; }
+
+@media (max-width: 640px) {
+  .cy-node-sub { font-size: 15px; }
+  .cy-node-title { font-size: 19px; }
+}
+
+/*
+ * Spacing (6 December 2026 review): the numbered sections ran into one
+ * another. Each now starts below a hairline rule with room either side, the
+ * heading sits a little further from its content, and the explanatory lines
+ * keep a readable width instead of running the full page.
+ */
+.cy { gap: 44px; padding-bottom: 32px; }
+.cy > .db-kpis { margin-top: -8px; }
+.cy > .db-section { gap: 24px; padding-top: 52px; border-top: 1px solid var(--hairline); }
+.cy > .db-section:first-of-type { margin-top: 8px; }
+.cy .db-section-head { gap: 8px; }
+.cy .db-section-sub { max-width: 74ch; }
+.cy .db-section > .ld-hint { margin-top: -4px; max-width: 90ch; }
+.cy .ld-offer-grid { gap: 28px; }
+.cy .ld-steps { gap: 18px; }
+.cy > .cy-next { margin-top: 12px; }

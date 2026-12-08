@@ -8,6 +8,7 @@ import { ProductBar, NetworkGate } from "./components/ProductBar.jsx";
 import { PlanOverview } from "./components/plan/PlanOverview.jsx";
 import { PlanLend } from "./components/plan/PlanLend.jsx";
 import { PlanBuy } from "./components/plan/PlanBuy.jsx";
+import { CarryWalkthrough } from "./components/carry/CarryWalkthrough.jsx";
 import { PLAN_CHAIN_ID } from "./config/purchasePlan.js";
 import { ContactButton } from "./components/ContactDialog.jsx";
 import { TestnetBar, SiteHeader, SiteFooter } from "./components/SiteChrome.jsx";
@@ -84,7 +85,7 @@ function Shell() {
   const isWide =
     hasAnyRole || location.pathname === "/dashboard" || location.pathname === "/app" ||
     location.pathname === "/operator" || location.pathname === "/history" ||
-    location.pathname.startsWith("/plan");
+    location.pathname.startsWith("/plan") || location.pathname === "/carry";
 
   return (
     <>
@@ -205,6 +206,12 @@ function Shell() {
                   <RouteErrorBoundary><PlanBuy /></RouteErrorBoundary>
                 </GuardedRoute>
               }
+            />
+            {/* December 2026: the Carry + walkthrough. No wallet: its reads
+                name Sepolia themselves. */}
+            <Route
+              path="/carry"
+              element={<RouteErrorBoundary><CarryWalkthrough /></RouteErrorBoundary>}
             />
             {/* Unknown addresses go to the partner home. */}
             <Route path="*" element={<Navigate to="/" replace />} />

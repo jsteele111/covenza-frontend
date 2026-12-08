@@ -56,6 +56,22 @@ export const PRODUCT_PAGES = {
     ],
     walletLinks: [],
   },
+  // December 2026: a walkthrough with live figures; nothing to sign, so no
+  // wallet button is needed, and its reads name Sepolia themselves.
+  carry: {
+    name: "Carry +",
+    network: "Sepolia",
+    chip: "Walkthrough · Sepolia",
+    noWallet: true,
+    chainIds: [PLAN_CHAIN_ID],
+    switchTo: PLAN_CHAIN_ID,
+    paths: ["/carry"],
+    openPaths: ["/carry"],
+    links: [
+      { to: "/carry", label: "Walkthrough", end: true },
+    ],
+    walletLinks: [],
+  },
 };
 
 export function productForPath(pathname) {
@@ -77,7 +93,7 @@ export function ProductBar() {
           <span className="pb-name">{product.name}</span>
           <span className="pb-chip">
             <span className="pb-dot" aria-hidden="true" />
-            Live demo · {product.network}
+            {product.chip || `Live demo · ${product.network}`}
           </span>
         </div>
 
@@ -93,11 +109,13 @@ export function ProductBar() {
           <Link to="/app" className="pb-switch">
             <IconLayoutGrid size={15} aria-hidden="true" /> All products
           </Link>
-          <ConnectButton
-            showBalance={false}
-            chainStatus={{ smallScreen: "none", largeScreen: "icon" }}
-            accountStatus={{ smallScreen: "avatar", largeScreen: "full" }}
-          />
+          {!product.noWallet && (
+            <ConnectButton
+              showBalance={false}
+              chainStatus={{ smallScreen: "none", largeScreen: "icon" }}
+              accountStatus={{ smallScreen: "avatar", largeScreen: "full" }}
+            />
+          )}
         </div>
       </div>
     </div>

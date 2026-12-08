@@ -47,6 +47,7 @@ export function TestnetBar() {
   });
   const { pathname } = useLocation();
   const onPlan = pathname.startsWith("/plan");
+  const onCarry = pathname === "/carry";
 
   if (hidden) return null;
 
@@ -65,7 +66,12 @@ export function TestnetBar() {
         <p>
           {/* December 2026: the audit line belongs to the Trading Vault; the
               Purchase Plan contracts are not audited, so its pages say so. */}
-          {onPlan ? (
+          {onCarry ? (
+            <>
+              <strong>Testnet walkthrough.</strong> Carry + runs on Sepolia with test tokens of no value, on the
+              Trading Vault's contracts; its own settings have not been audited.{" "}
+            </>
+          ) : onPlan ? (
             <>
               <strong>Testnet demo.</strong> The Purchase Plan runs on Sepolia with test tokens of no
               value. Its contracts are in build and not audited.{" "}
@@ -261,6 +267,10 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
           <NavLink to="/plan/buy" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
             Buy
           </NavLink>
+          <div className="drawer-section-label">Carry +</div>
+          <NavLink to="/carry" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+            Walkthrough
+          </NavLink>
           {items.some((item) => item.siteWide) && <div className="drawer-section-label">Admin</div>}
           {items.filter((item) => item.siteWide).map((item) => (
             <NavLink
@@ -276,7 +286,7 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
         <div className="drawer-foot">
           <Link to="/" className="nav-link">Covenza for partners</Link>
           <p className="note" style={{ margin: 0 }}>
-            Test networks only (Robinhood Chain testnet; Sepolia for the Purchase Plan). Test tokens
+            Test networks only (Robinhood Chain testnet; Sepolia for the Purchase Plan and Carry +). Test tokens
             only — nothing here involves real money. Trading Vault: audited by
             Zealynx — fixes under verification, final report pending. Purchase Plan: in build, not
             audited.

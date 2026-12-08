@@ -53,7 +53,7 @@ const PRODUCTS = [
     key: "carry",
     name: "Carry +",
     line: "Borrow one asset to hold a closely matched one and earn the gap between their yields.",
-    status: { kind: "soon", text: "Walkthrough coming soon" },
+    status: { kind: "live", text: "Walkthrough · live figures" },
     art: <ArtCarry />,
   },
 ];
@@ -271,20 +271,31 @@ function CarryPanel() {
     <>
       <div className="dh-panel-head">
         <h2 className="dh-panel-title">Carry +</h2>
-        <span className="note" style={{ fontSize: 12.5, color: "var(--brass-hi)" }}>Testnet only · not audited</span>
+        <span className="note" style={{ fontSize: 12.5, color: "var(--brass-hi)" }}>Testnet only · Carry + settings not yet audited</span>
       </div>
       <div className="dh-panel-grid">
-        <ComingList
-          title="What the walkthrough will show"
-          items={[
-            "A worked example: borrowing ETH to hold staked ETH, and the yield gap earned",
-            "How the deposit absorbs a temporary price gap between the two",
-            "How the loan closes, with the lender repaid first",
-          ]}
-        />
-        <div className="dh-aside">
-          <strong>Where it stands.</strong> Carry + uses the same vault as the Trading Vault, with its own
-          settings. A guided walkthrough comes first; a live demo follows if partners want one.
+        <div className="dh-roles">
+          <RoleLink
+            to="/carry"
+            icon={IconChartLine}
+            title="Walk through it"
+            body="Try your own numbers, see who absorbs a price gap between ETH and staked ETH, and the loan we ran on Sepolia."
+            meta="No wallet"
+          />
+        </div>
+        <div>
+          <ComingList
+            title="What the walkthrough shows"
+            items={[
+              "A worked example: borrowing ETH to hold staked ETH, and the yield gap earned",
+              "How the deposit absorbs a price gap between the two, and when the reserve steps in",
+              "How the loan closes, with the lender repaid first",
+            ]}
+          />
+          <div className="dh-aside" style={{ marginTop: 16 }}>
+            <strong>Where it stands.</strong> Carry + uses the same vault as the Trading Vault, with its own
+            settings, on Sepolia. A hands-on demo is available on request.
+          </div>
         </div>
       </div>
     </>
