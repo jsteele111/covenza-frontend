@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ContactButton } from "./ContactDialog.jsx";
+import { AUDIT_STATUS, AUDIT_SUMMARY, AUDIT_REPORT_URL } from "./Trust.jsx";
 import "../partner-home.css";
 
 /**
@@ -13,8 +14,8 @@ import "../partner-home.css";
  *   - no changing figures (rates, sizes, caps): they go stale on a home page;
  *   - "low-collateral", never "uncollateralised" or "trustless";
  *   - "protection reserve" for every product;
- *   - the audit line is exactly "Audited by Zealynx — fixes under
- *     verification, final report pending";
+ *   - the audit lines come from Trust.jsx (AUDIT_STATUS, AUDIT_SUMMARY),
+ *     which follow Zealynx's final report of 7 December 2026;
  *   - the warnings and the audit line never move; all motion is decorative
  *     and switched off for visitors who ask for reduced motion.
  */
@@ -23,7 +24,7 @@ const EMAIL = "jamie@covenza.xyz";
 const CONTACT = `mailto:${EMAIL}`;
 const GITHUB_URL = "https://github.com/jsteele111/covenza-backend";
 const X_URL = "https://x.com/CovenzaProtocol";
-const AUDIT_LINE = "Audited by Zealynx — fixes under verification, final report pending";
+const AUDIT_LINE = AUDIT_STATUS;
 
 export function PartnerHome() {
   return (
@@ -198,7 +199,7 @@ const PROOF = [
   },
   {
     title: "Audited by Zealynx",
-    line: "Fixes under verification, final report pending.",
+    line: "No Critical or High findings. All 16 findings addressed.",
     icon: (
       <>
         <circle cx="16" cy="13" r="9" />
@@ -418,11 +419,14 @@ function Security() {
       <div className="ph-security-text">
         <div className="ph-label">Security</div>
         <h2 id="ph-security-title">Built to be checked</h2>
-        <p style={{ fontSize: 17 }}>{AUDIT_LINE}.</p>
+        <p style={{ fontSize: 17 }}>{AUDIT_SUMMARY}</p>
         <p className="ph-dim">
           Changes to live settings are announced in advance and wait on a timelock. Admin roles will
           sit with multi-signature wallets, not a single key. The code is public.
         </p>
+        <a href={AUDIT_REPORT_URL} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 500, marginRight: 20 }}>
+          Read the audit report &rarr;
+        </a>
         <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 500 }}>
           Read the code on GitHub &rarr;
         </a>

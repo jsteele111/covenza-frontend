@@ -79,7 +79,7 @@ export function TestnetBar() {
           ) : (
             <>
               <strong>Testnet demo.</strong> Runs on Robinhood Chain testnet with test tokens of no value.
-              Audited by Zealynx — fixes under verification, final report pending.{" "}
+              Audited by Zealynx (December 2026).{" "}
             </>
           )}
           <Link to="/" style={{ color: "var(--brass-hi)", whiteSpace: "nowrap" }}>
@@ -288,8 +288,7 @@ function Drawer({ open, onClose, items, returnFocusTo }) {
           <p className="note" style={{ margin: 0 }}>
             Test networks only (Robinhood Chain testnet; Sepolia for the Purchase Plan and Carry +). Test tokens
             only — nothing here involves real money. Trading Vault: audited by
-            Zealynx — fixes under verification, final report pending. Purchase Plan: in build, not
-            audited.
+            Zealynx (December 2026). Purchase Plan: in build, not audited.
           </p>
           <a
             href={GITHUB_URL}
@@ -317,7 +316,7 @@ export function SiteFooter() {
           </Link>
           <p style={{ margin: "8px 0 0", maxWidth: "46ch", lineHeight: 1.6 }}>
             Fixed-term, low-collateral, non-liquidating lending. Built on Robinhood Chain.
-            Testnet only. Audited by Zealynx — fixes under verification, final report pending.
+            Testnet only. Trading Vault audited by Zealynx (December 2026).
           </p>
         </div>
         <nav className="footer-links" aria-label="Footer">

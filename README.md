@@ -103,6 +103,6 @@ Deployed on Netlify as a static site. `netlify.toml` carries a catch-all rewrite
 ## Known limitations
 
 - **Testnet only**, against test tokens and a Uniswap V3 deployment the project controls.
-- **Audit in progress.** Audited by Zealynx; fixes for its findings are under verification and the final report is pending.
+- **Audited by Zealynx** (final report, 7 December 2026): no Critical or High findings; all 16 addressed at source level. The audit covers the contracts' source, not this interface or any deployment. The report is in the backend repository at `audits/Zealynx-2026-12-07-Final.pdf`.
 - **Vault history is scoped to the current factory.** Vaults deployed by an earlier factory don't appear.
 - **In-kind handovers are found from event logs**, read from block 0. On a long chain an RPC with a block-range limit may refuse that read; the claim panel then shows only loan-asset payouts.
