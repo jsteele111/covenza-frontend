@@ -25,6 +25,8 @@ const PLACEHOLDER = "0x0000000000000000000000000000000000000000";
 const CONTRACTS_BY_CHAIN = {
   // -------------------------------------------------------------------
   // Robinhood Chain Testnet (46630) — the primary target.
+  // Redeployed 11 December 2026 from lending-poc local-test f0cdb24: the
+  // audited source, including the M-06 fix review (8b7311a).
   //
   // Runs against REAL Uniswap V3. Uniswap is mainnet-only on Robinhood Chain,
   // so the factory and router are deployed from the audited @uniswap/v3-core
@@ -42,11 +44,11 @@ const CONTRACTS_BY_CHAIN = {
   // failing loudly — useDeploymentHealth checks for code before anything else.
   // -------------------------------------------------------------------
   46630: {
-    kycRegistry:   "0x2c3D42c27b70AB4b86bCb108d6DA23673d1f802f",
-    assetRegistry: "0x6a29b61D2009ec4A9231da28E58cfD201Bb54Cc2",
-    insurancePool: "0xbd21aBe3e9e312CDabf34d7770287FBdfd6A79d0",
-    vaultFactory:  "0x0BDcD69D47a42aD889867A0B8f1Ea0f81f8d7272",
-    vaultLens:     "0x6d37CBB5C83dcBdC31f7f99C466E62f619B2644e",
+    kycRegistry:   "0x6b85b81D7DCb8aB31B5e8B00d572841800A143Cf",
+    assetRegistry: "0xBd8d6bf99BF58f320edb35603d8Ca605D997605E",
+    insurancePool: "0x6eb1113b92376DCa93162555d72b3fb186160ACC",
+    vaultFactory:  "0x85076a708cfa511115A7455E4cA13dC3874C86c1",
+    vaultLens:     "0xd8f2371E45F2560FC9af7D8662264381Fa592FE4",
     treasury:      "0x2e6075b0B10c747357C2Bd58075af5e471f1f5F3",
     tokens: {
       tUSDG: "0x6ce0243a7790347C18805101947Bb10e7A4D427d",
@@ -60,8 +62,8 @@ const CONTRACTS_BY_CHAIN = {
     // Vaults are EIP-1167 clones of this implementation, which is deployed once
     // and never initialised. Recorded because a clone carries no code of its
     // own — point a contract verifier at the implementation, not at a vault.
-    vaultImplementation: "0xa48D7502Ce991dC2d7Bc94FC3C0b214b7f9DD535",
-    uniswapTwapLibrary:  "0x49d6EaA25303E61E334235a99087e93cbc6955b5",
+    vaultImplementation: "0xf33b1de44B8242b73d87586F13363C9eE8793A37",
+    uniswapTwapLibrary:  "0xfc3388D7Eab8Ac1Ee0EF65eFb7174Cdd7013f688",
     // Reference only — the app reads uniswapFactory and swapRouter from
     // AssetRegistry on-chain rather than trusting these.
     uniswap: {
@@ -71,7 +73,7 @@ const CONTRACTS_BY_CHAIN = {
   },
 
   // Local Hardhat node (chain id 31337), for testing the interface against
-  // the audit-remediated contracts (c042518) before testnet.
+  // the audited contracts (8b7311a, the M-06 fix review) before testnet.
   //
   // Written by lending-poc's scripts/deploy-local.js (local-test branch) run
   // against a FRESH `npx hardhat node`. A fresh node always deploys from the
